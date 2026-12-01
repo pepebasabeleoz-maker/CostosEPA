@@ -1297,22 +1297,21 @@ const datosOCR = (() => {
     .toUpperCase()
     .replace(/\s+/g, ' ');
 
-  const numero = valor => Number(
-    valor.replace(/\./g, '').replace(',', '.')
-  );
+ const numero = valor => Number(
+  valor.trim().replace(',', '.')
+);
 
-  const cantidad = texto.match(
-    /(?:^|\s)(\d+(?:[.,]\d{3})|\d+)(?:[.,]0{2,3})?\s*(?:\(\*\)|\(\+\))?\s*(?=HARINA|AZUCAR|AZÚCAR)/
-  );
+const cantidad = texto.match(
+  /(?:^|\s)(\d+(?:[.,]\d{1,3})?)(?:\s+000)?\s*(?:\(\*\)|\(\+\))?\s*(?=HARINA|AZUCAR|AZÚCAR)/
+);
 
   const presentacion = texto.match(
     /X\s*(\d+(?:[.,]\d+)?)\s*KG\b/i
   );
 
   const iva = texto.match(
-    /\b(10[.,]5|21(?:[.,]0{1,2})?)\s*%/
-  );
-
+ /(?:^|\s)(10[.,]5|21)(?:[.,]?0{1,2}\d?)?(?=\s|%|$)/
+);
   if (cantidad) {
     const n = numero(cantidad[1]);
     if (Number.isFinite(n) && n > 0) {
