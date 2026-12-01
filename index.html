@@ -1161,7 +1161,7 @@ async function leerFacturaOCR() {
     selector.disabled=false;
     const mejor=variantesOCR.reduce((indice,v,i)=>v.confianza>variantesOCR[indice].confianza?i:indice,0);
     selector.value=String(mejor);cambiarVarianteOCR();
-    estado.textContent='Lectura finalizada. Compará las 3 variantes; revisá especialmente cantidades, descuentos e IVA antes de ingresar precios.';
+    estado.textContent='Lectura finalizada. Compará las 4 variantes; revisá especialmente cantidades, descuentos e IVA antes de ingresar precios.';
   } catch(e) {estado.textContent='No se pudo completar la lectura: '+(e?.message||String(e));}
   finally {if(worker){try{await worker.terminate();}catch(_){}}ocrFacturaEnCurso=false;boton.disabled=false;}
 }
@@ -1322,6 +1322,7 @@ const datosOCR = (() => {
 
   // Evitar valores predeterminados engañosos
   campos[0][2] = '';
+  campos[3][2] = '';
   campos[4][2] = '';
 
   // Detectar cantidad de bultos
@@ -1360,6 +1361,10 @@ for(const [nombre,clave,valor] of campos){const l=document.createElement('label'
   const resultado=document.createElement('p');caja.appendChild(resultado);
   const calcular=document.createElement('button');calcular.type='button';calcular.textContent='Calcular y pasar al formulario';calcular.onclick=()=>{
    const m=materiasFactura.find(x=>x.id===Number(select.value));
+   if (entradas.descuento.value.trim() === '') {
+     resultado.textContent = 'Ingresá el descuento según la factura (0 si no tiene).';
+     return;
+   }
    if (entradas.iva.value.trim() === '') {
   resultado.textContent = 'Ingresá el porcentaje de IVA según la factura.';
   return;
