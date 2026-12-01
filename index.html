@@ -1308,7 +1308,7 @@ if (materiaDetectada) {
 
   etiqueta.appendChild(select);caja.appendChild(etiqueta);
   const fila=document.createElement('div');fila.style='display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px';
-  const campos=[['Bultos','bultos','1'],['Unidades base por bulto','contenido',''],['Precio neto por bulto ($)','precio',''],['Descuento (%)','descuento','0'],['IVA (%)','iva','21']];
+  const campos=[['Bultos','bultos','1'],['Unidades base por bulto','contenido',''],['Precio neto por bulto ($)','precio',''],['Descuento (%)','descuento','0'],['IVA (%)','iva','21'],['Subtotal neto impreso ($, opcional)','subtotal','']];
   const entradas={};
   
 
@@ -1370,7 +1370,166 @@ for(const [nombre,clave,valor] of campos){const l=document.createElement('label'
   return;
 }const b=Number(entradas.bultos.value),q=Number(entradas.contenido.value),p=Number(entradas.precio.value),d=Number(entradas.descuento.value),v=Number(entradas.iva.value);
    if(!m||![b,q,p,d,v].every(Number.isFinite)||b<=0||q<=0||p<=0||d<0||d>100||v<0||v>100){resultado.textContent='Revisá materia prima, cantidad, precio, descuento e IVA.';return;}
-   const costo=(b*p*(1-d/100)*(1+v/100))/(b*q);
+   const neto=b*p*(1-d/100);
+   if(entradas.subtotal.value.trim()!==''){
+     const impreso=Number(entradas.subtotal.value);
+     if(!Number.isFinite(impreso)||impreso<=0||Math.abs(neto-impreso)>0.02){
+       resultado.textContent='El subtotal neto calculado (
+   if(!Number.isFinite(costo)||costo<=0){resultado.textContent='No se pudo calcular el costo.';return;}
+   document.getElementById('facMateria').value=String(m.id);
+   document.getElementById('facPrecio').value=costo.toFixed(4);
+    document.getElementById('facDescripcionOriginal').value=descripcion.value.trim();
+    origenRenglonV6=descripcion.value.trim();
+   resultado.textContent='Costo propuesto: $'+costo.toFixed(4)+' por '+m.unidad_base+'. Revisá el cálculo y presioná «Agregar a revisión» en Nuevo renglón. No se guardó nada.';
+  };caja.appendChild(calcular);destino.appendChild(caja);
+ });
+}
+// Módulo de revisión de precios: no almacena comprobantes en esta etapa.
+let materiasFactura = [];
+let pendientesFactura = [];
+let origenRenglonV6 = '';
+let urlFactura = null;
+async function cargarMateriasFactura() {
+  const {data,error} = await db.from('materias_primas').select('id,nombre,unidad_base,costo_unitario').order('nombre').range(0,999);
+  if (error) return mensaje('No se pudieron cargar las materias primas: '+error.message,true);
+  materiasFactura=data || [];
+  const sel=document.getElementById('facMateria');sel.replaceChildren();
+  for(const m of materiasFactura){const o=document.createElement('option');o.value=m.id;o.textContent=m.nombre+' ('+m.unidad_base+')';sel.appendChild(o);}
+  dibujarPendientesFactura();
+}
+function previsualizarFactura(){
+  const f=document.getElementById('facArchivo').files[0];
+  const vista=document.getElementById('facVista');vista.replaceChildren();
+  if(urlFactura){URL.revokeObjectURL(urlFactura);urlFactura=null;}
+  recorteFuente=null;recorteElegido=null;
+  cargarSelectorRecorte(f);
+  if(!f)return;
+  if(!(f.type.startsWith('image/')||f.type==='application/pdf')){document.getElementById('facArchivoEstado').textContent='Elegí una imagen o PDF.';return;}
+  urlFactura=URL.createObjectURL(f);
+  const el=document.createElement(f.type==='application/pdf'?'iframe':'img');el.src=urlFactura;
+  el.style.maxWidth='100%';el.style.width='100%';el.style.height=f.type==='application/pdf'?'420px':'auto';
+  el.style.maxHeight='520px';el.style.objectFit='contain';el.title='Vista previa del comprobante';vista.appendChild(el);
+  document.getElementById('facArchivoEstado').textContent='Archivo seleccionado: '+f.name+' (solo vista previa local).';
+}
+function agregarRenglonFactura(){
+  const id=Number(document.getElementById('facMateria').value);
+  const costo=Number(document.getElementById('facPrecio').value);
+  const m=materiasFactura.find(x=>x.id===id);
+  const aviso=document.getElementById('facAviso');
+  if(!m||!Number.isFinite(costo)||costo<=0){aviso.textContent='Elegí una materia prima e ingresá un precio válido.';return;}
+  const fecha=document.getElementById('facFecha').value;
+  if(!fecha){aviso.textContent='Ingresá primero la fecha de la factura.';return;}
+  const existente=pendientesFactura.find(x=>x.id===id);
+  if(existente && !confirm('Ya hay un precio pendiente para '+m.nombre+'.\nActual: '+formatoDinero(existente.nuevo)+'\nNuevo: '+formatoDinero(costo)+'\n¿Reemplazar el precio pendiente por el nuevo?'))return;
+  pendientesFactura=pendientesFactura.filter(x=>x.id!==id);
+  pendientesFactura.push({...m,nuevo:costo,origen:document.getElementById('facDescripcionOriginal').value.trim()||origenRenglonV6||'Carga manual',fechaFactura:fecha});
+  origenRenglonV6='';
+  document.getElementById('facDescripcionOriginal').value='';
+  document.getElementById('facPrecio').value='';aviso.textContent='Precio agregado a revisión.';
+  dibujarPendientesFactura();
+}
+function dibujarPendientesFactura(){
+  const tb=document.getElementById('facPendientes');tb.replaceChildren();
+  for(const m of pendientesFactura){
+    const tr=document.createElement('tr');
+    for(const val of [m.nombre,m.unidad_base,formatoDinero(m.costo_unitario),formatoDinero(m.nuevo)]){
+      const td=document.createElement('td');td.textContent=val;tr.appendChild(td);
+    }
+    const td=document.createElement('td');const b=document.createElement('button');b.textContent='Quitar';
+    b.onclick=()=>{pendientesFactura=pendientesFactura.filter(x=>x.id!==m.id);dibujarPendientesFactura();};
+    if(m.origen){const detalle=document.createElement('div');detalle.style='font-size:12px;color:#536579;max-width:260px;overflow-wrap:anywhere';detalle.textContent='Factura: '+m.origen;td.appendChild(detalle);}
+    td.appendChild(b);tr.appendChild(td);tb.appendChild(tr);
+  }
+}
+async function aprobarFactura(){
+  const aviso=document.getElementById('facAviso');
+  if(!pendientesFactura.length){aviso.textContent='No hay precios pendientes.';return;}
+  const fecha=document.getElementById('facFecha').value;
+  const proveedor=document.getElementById('facProveedor').value.trim();
+  if(!fecha || !proveedor){aviso.textContent='Completá proveedor y fecha antes de aprobar.';return;}
+  if(pendientesFactura.some(x=>x.fechaFactura!==fecha)){
+    aviso.textContent='La fecha cambió desde que agregaste precios. Quitá y volvé a agregar los renglones para evitar mezclas.';return;
+  }
+  const resumen=pendientesFactura.map(m=>m.nombre+' → '+formatoDinero(m.nuevo)+' / '+m.unidad_base).join('\n');
+  if(!confirm('Registrar '+pendientesFactura.length+' compras del '+fecha+' ('+proveedor+')?\n\n'+resumen+'\n\nLas facturas anteriores al último costo se registran, pero NO modifican el precio actual.'))return;
+  const boton=Array.from(document.querySelectorAll('button')).find(b=>b.getAttribute('onclick')==='aprobarFactura()');
+  if(boton)boton.disabled=true;
+  aviso.textContent='Guardando compras y comprobando fechas...';
+  try{
+    const lote=crypto.randomUUID();
+    const items=pendientesFactura.map(m=>({
+      materia_prima_id:m.id,
+      descripcion:m.origen||m.nombre,
+      costo_unitario:m.nuevo,
+      unidad_base:m.unidad_base
+    }));
+    const {data,error}=await db.rpc('epa_registrar_compras_v7',{
+      p_lote:lote,p_fecha:fecha,p_proveedor:proveedor,p_items:items
+    });
+    if(error)throw error;
+    pendientesFactura=[];
+    dibujarPendientesFactura();
+    const aplicados=(data||[]).filter(x=>x.precio_actualizado).length;
+    const historicos=(data||[]).length-aplicados;
+    aviso.textContent='Se registraron '+(data||[]).length+' compras. Precios actualizados: '+aplicados+'. Compras históricas sin reemplazar precio: '+historicos+'.';
+    await cargarMateriasFactura();
+    await cargarHistorialV8();
+  }catch(e){
+    aviso.textContent='No se guardó el lote: '+(e.message||String(e))+'. Verificá que ejecutaste la migración V7 y volvé a intentar.';
+  }finally{if(boton)boton.disabled=false;}
+}
+
+
+// V8: consulta de solo lectura del historial existente. No modifica recetas ni stock.
+let historialV8 = [];
+let historialPaginaV8 = 0;
+const historialTamanoV8 = 100;
+let historialSolicitudV8 = 0;
+function filtrarHistorialV8(){
+  const filtro=normalizarV5(document.getElementById('histBuscar').value);
+  const cuerpo=document.getElementById('histCuerpo');cuerpo.replaceChildren();
+  const materias=new Map(materiasFactura.map(m=>[String(m.id),m]));
+  const filas=historialV8.filter(h=>normalizarV5([h.proveedor,h.descripcion_original,materias.get(String(h.materia_prima_id))?.nombre].join(' ')).includes(filtro));
+  for(const h of filas){
+    const tr=document.createElement('tr');
+    const materia=materias.get(String(h.materia_prima_id));
+    const valores=[h.fecha,h.proveedor,materia?.nombre||'ID '+h.materia_prima_id,h.descripcion_original||'Sin descripción',formatoDinero(h.costo_unitario)+' / '+(materia?.unidad_base||'unidad'),h.precio_actualizado?'Actualizó precio':'Solo historial'];
+    valores.forEach(v=>{const td=document.createElement('td');td.textContent=v??'';tr.appendChild(td);});
+    cuerpo.appendChild(tr);
+  }
+  document.getElementById('histEstado').textContent='Mostrando '+filas.length+' de '+historialV8.length+' compras cargadas.';
+}
+async function cargarHistorialV8(mas=false){
+  const solicitud=++historialSolicitudV8;
+  const estado=document.getElementById('histEstado');
+  if(!mas){historialPaginaV8=0;historialV8=[];}
+  estado.textContent='Consultando compras guardadas...';
+  let consulta=db.from('epa_historial_compras')
+    .select('id,fecha,proveedor,materia_prima_id,descripcion_original,costo_unitario,precio_actualizado')
+    .order('id',{ascending:false})
+    .range(historialPaginaV8*historialTamanoV8,(historialPaginaV8+1)*historialTamanoV8-1);
+  const desde=document.getElementById('histDesde').value;
+  const hasta=document.getElementById('histHasta').value;
+  if(desde)consulta=consulta.gte('fecha',desde);
+  if(hasta)consulta=consulta.lte('fecha',hasta);
+  const {data,error}=await consulta;
+  if(solicitud!==historialSolicitudV8)return;
+  if(error){estado.textContent='No se pudo consultar el historial: '+error.message+'. Revisá los permisos de lectura de epa_historial_compras.';return;}
+  historialV8.push(...(data||[]));historialPaginaV8++;
+  filtrarHistorialV8();
+  document.getElementById('histMas').style.display=(data||[]).length===historialTamanoV8?'inline-block':'none';
+}
+
+iniciarAplicacion();
+
+</script>
+</body>
+</html>
++neto.toFixed(2)+') no coincide con el impreso. Revisá cantidad, precio y descuento.';
+       return;
+     }
+   }
+   const costo=neto*(1+v/100)/(b*q);
    if(!Number.isFinite(costo)||costo<=0){resultado.textContent='No se pudo calcular el costo.';return;}
    document.getElementById('facMateria').value=String(m.id);
    document.getElementById('facPrecio').value=costo.toFixed(4);
