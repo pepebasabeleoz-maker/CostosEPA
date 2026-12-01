@@ -1262,13 +1262,15 @@ function identificarMateriaV9(linea) {
     return opciones.length === 1 ? opciones[0] : null;
   }
 
-  // No asignar una variedad genérica cuando el texto
-  // contiene una variedad específica desconocida.
-  if (/\bharina\b/.test(texto) &&
-      /\bharina\s+[0-9]+\b/.test(texto)) return null;
-
-  if (/\bazucar\b/.test(texto) &&
-      !/\bazucar(?:\s|$)/.test(texto)) return null;
+  // Las variedades ambiguas requieren revisión manual.
+  if (/\bharina\b/.test(texto)) return null;
+  if (/\bazucar\b/.test(texto)) {
+    if (!/\bazucar\s+comun\b/.test(texto)) return null;
+    const opciones = materiasFactura.filter(m =>
+      normalizarV5(m.nombre) === 'azucar comun'
+    );
+    return opciones.length === 1 ? opciones[0] : null;
+  }
 
   const coincidencias = materiasFactura.filter(m => {
     const nombre = normalizarV5(m.nombre);
@@ -1340,7 +1342,7 @@ const datosOCR = (() => {
 
   // Detectar presentacion y errores de lectura
   const presentacion = texto.match(
-    /[X×]\s*(\d+(?:[.,]\d+)?)\s*(?:KG|KO|%G)(?=\s|$)/
+    /[X×]\s*(\d+(?:[.,]\d+)?)\s*(?:KG|KO|%G|EG)(?=\s|$)/
   );
 
   if (presentacion) {
