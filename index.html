@@ -1151,7 +1151,7 @@ async function leerFacturaOCR() {
     worker=await Tesseract.createWorker('spa',1,{logger:m=>{
       if(m.status==='recognizing text')estado.textContent='Reconociendo variantes: '+Math.round((m.progress||0)*100)+'% de la lectura actual';
     }});
-    for(let i=0;i<imagenesOCR.length;i++) {
+    await worker.setParameters({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1' });for(let i=0;i<imagenesOCR.length;i++) {
       estado.textContent='Leyendo '+(i+1)+' de '+imagenesOCR.length+': '+imagenesOCR[i].nombre+'...';
       const resultado=await worker.recognize(imagenesOCR[i].url);
       variantesOCR.push({nombre:imagenesOCR[i].nombre,texto:resultado.data?.text||'',confianza:Number(resultado.data?.confidence||0)});
