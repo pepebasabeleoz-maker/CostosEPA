@@ -1107,8 +1107,28 @@ async function prepararImagenOCR(archivo) {
         binario[y*w+x]=contraste[y*w+x]<promedio-12?0:255;
       }
     }
-    const blancoNegro=pintar(binario);
-    return [{nombre:'Original ampliada',url:original},{nombre:'Contraste mejorado',url:mejorado},{nombre:'Blanco y negro adaptativo',url:blancoNegro}];
+    const blancoNegro=pintar(binario);const nitidez = new Uint8Array(contraste);
+
+for (let y = 1; y < h - 1; y++) {
+  for (let x = 1; x < w - 1; x++) {
+    const i = y * w + x;
+    const v = 5 * contraste[i]
+      - contraste[i - 1]
+      - contraste[i + 1]
+      - contraste[i - w]
+      - contraste[i + w];
+
+    nitidez[i] = Math.max(0, Math.min(255, v));
+  }
+}
+
+const altaNitidez = pintar(nitidez);
+    return [
+  {nombre:'Original ampliada',url:original},
+  {nombre:'Contraste mejorado',url:mejorado},
+  {nombre:'Blanco y negro adaptativo',url:blancoNegro},
+  {nombre:'Alta nitidez',url:altaNitidez}
+];
   } finally {URL.revokeObjectURL(url);}
 }
 async function leerFacturaOCR() {
