@@ -1288,6 +1288,19 @@ function identificarMateriaV9(linea) {
     : null;
 }
 
+// Interpretación conservadora de una sola fila de la zona de importes.
+// Orden Diamante: IVA, precio neto por bulto, descuento, subtotal neto.
+function interpretarImportesOCR(fila,bultos) {
+  const m=String(fila).trim().match(/^(\d{1,2}[.,]\d{2})\s*%\s+(\d+(?:[.,]\d{3})*[.,]\s*\d{2})\s+(\d{1,3}[.,]\d{2})\s*%?\s+(\d+(?:[.,]\d{3})*[.,]\s*\d{2})$/);
+  if(!m || !Number.isFinite(bultos) || bultos<=0) return null;
+  const numero=t=>Number(t.replace(/\s/g,'').replace(/[.,](?=\d{3}[.,])/g,'').replace(',','.'));
+  const [iva,precio,descuento,subtotal]=m.slice(1).map(numero);
+  if(![iva,precio,descuento,subtotal].every(Number.isFinite) ||
+     ![0,10.5,21,27].includes(iva) || precio<=0 || descuento<0 || descuento>=100 || subtotal<=0 ||
+     Math.abs(bultos*precio*(1-descuento/100)-subtotal)>0.02) return null;
+  return {iva,precio,descuento,subtotal};
+}
+
 function detectarRenglonesV5(){
  const texto=document.getElementById('facOcrTexto').value;
 const lineas=candidatosV9(), destino=document.getElementById('facV5Renglones');destino.replaceChildren();
@@ -1361,6 +1374,20 @@ const datosOCR = (() => {
 for(const [nombre,clave,valor] of campos){const l=document.createElement('label');l.textContent=nombre;const inp=document.createElement('input');inp.type='number';inp.min='0';inp.step='any';inp.value=valor;inp.style='width:100%';l.appendChild(inp);fila.appendChild(l);entradas[clave]=inp;}
   caja.appendChild(fila);
   const resultado=document.createElement('p');caja.appendChild(resultado);
+  const zona=document.createElement('label');
+  zona.textContent='Importes OCR de este renglón (opcional, formato Diamante: IVA %, precio, descuento, subtotal)';
+  const textoImportes=document.createElement('textarea');textoImportes.rows=2;textoImportes.style='width:100%';
+  textoImportes.placeholder='10,50% 23738.01 5,00 45102.22';
+  zona.appendChild(textoImportes);caja.appendChild(zona);
+  const interpretar=document.createElement('button');interpretar.type='button';interpretar.textContent='Validar y proponer importes';
+  interpretar.onclick=()=>{
+    const datos=interpretarImportesOCR(textoImportes.value,Number(entradas.bultos.value));
+    if(!datos){resultado.textContent='Importes no reconocidos o subtotal inconsistente. Revisá el texto y los bultos; no se cambiaron los campos.';return;}
+    for(const clave of ['iva','precio','descuento','subtotal']) entradas[clave].value=String(datos[clave]);
+    resultado.textContent='Importes coherentes. Confirmá que pertenecen a este producto y verificá IVA y descuento contra la factura.';
+  };
+  caja.appendChild(interpretar);
+
   const calcular=document.createElement('button');calcular.type='button';calcular.textContent='Calcular y pasar al formulario';calcular.onclick=()=>{
    const m=materiasFactura.find(x=>x.id===Number(select.value));
    if (entradas.descuento.value.trim() === '') {
