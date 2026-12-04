@@ -1313,6 +1313,18 @@ const lineas=candidatosV9(), destino=document.getElementById('facV5Renglones');d
  etiquetaImportes.textContent='Zona de importes Diamante: pegá únicamente las filas de productos, en el mismo orden visual (una por línea).';
  const loteImportes=document.createElement('textarea');loteImportes.rows=5;loteImportes.style='width:100%';
  etiquetaImportes.appendChild(loteImportes);panelImportes.appendChild(etiquetaImportes);
+ const extraerLote=document.createElement('button');extraerLote.type='button';extraerLote.textContent='Buscar importes en el texto OCR actual';
+ panelImportes.appendChild(extraerLote);
+ extraerLote.onclick=()=>{
+   if(loteImportes.value.trim()){avisoLote.textContent='Ya hay texto en la zona de importes; no se reemplazó.';return;}
+   const filas=document.getElementById('facOcrTexto').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+   const patron=/(?:^|\s)(\d{1,2}[.,]\d{2}\s*%\s+\d+(?:[.,]\d{3})*[.,]\s*\d{2}\s+\d{1,3}[.,]\d{2}\s*%?\s+\d+(?:[.,]\d{3})*[.,]\s*\d{2})$/;
+   const halladas=filas.map(f=>f.match(patron)).filter(Boolean).map(m=>m[1]);
+   if(!halladas.length||halladas.length!==controlesImportes.length){avisoLote.textContent='No se encontró una fila de importes por producto. Usá el recorte o la entrada manual.';return;}
+   if(halladas.some((f,i)=>!interpretarImportesOCR(f,Number(controlesImportes[i].entradas.bultos.value)))){avisoLote.textContent='Los importes encontrados no coinciden con las cantidades. Revisá el OCR.';return;}
+   loteImportes.value=halladas.join('\n');confirmarOrden.checked=false;
+   avisoLote.textContent='Importes extraídos del texto actual. Compará el orden con la factura antes de proponerlos.';
+ };
  const confirmarOrden=document.createElement('input');confirmarOrden.type='checkbox';
  const etiquetaOrden=document.createElement('label');etiquetaOrden.appendChild(confirmarOrden);
  etiquetaOrden.appendChild(document.createTextNode(' Confirmo que el orden y la cantidad de filas coinciden con los productos mostrados.'));
@@ -1413,7 +1425,7 @@ for(const [nombre,clave,valor] of campos){const l=document.createElement('label'
   controlesImportes.push({entradas,textoImportes});
 
   const calcular=document.createElement('button');calcular.type='button';calcular.textContent='Calcular y pasar al formulario';calcular.onclick=()=>{
-   const m=materiasFactura.find(x=>x.id===Number(select.value));
+   const m=materiasFactura.find(x=>String(x.id)===select.value);
    if (entradas.descuento.value.trim() === '') {
      resultado.textContent = 'Ingresá el descuento según la factura (0 si no tiene).';
      return;
