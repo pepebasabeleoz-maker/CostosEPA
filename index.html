@@ -1307,6 +1307,29 @@ const lineas=candidatosV9(), destino=document.getElementById('facV5Renglones');d
  const estado=document.getElementById('facV5Estado');
  if(!lineas.length){estado.textContent='No se detectaron productos claros. Podés corregir el texto OCR y volver a intentar.';return;}
  estado.textContent='Se detectaron '+lineas.length+' posibles renglones. Revisá todos los datos contra la factura.';
+ const controlesImportes=[];
+ const panelImportes=document.createElement('div');
+ const etiquetaImportes=document.createElement('label');
+ etiquetaImportes.textContent='Zona de importes Diamante: pegá únicamente las filas de productos, en el mismo orden visual (una por línea).';
+ const loteImportes=document.createElement('textarea');loteImportes.rows=5;loteImportes.style='width:100%';
+ etiquetaImportes.appendChild(loteImportes);panelImportes.appendChild(etiquetaImportes);
+ const confirmarOrden=document.createElement('input');confirmarOrden.type='checkbox';
+ const etiquetaOrden=document.createElement('label');etiquetaOrden.appendChild(confirmarOrden);
+ etiquetaOrden.appendChild(document.createTextNode(' Confirmo que el orden y la cantidad de filas coinciden con los productos mostrados.'));
+ panelImportes.appendChild(etiquetaOrden);
+ const aplicarLote=document.createElement('button');aplicarLote.type='button';aplicarLote.textContent='Proponer importes de todas las filas';
+ const avisoLote=document.createElement('p');panelImportes.appendChild(aplicarLote);panelImportes.appendChild(avisoLote);destino.appendChild(panelImportes);
+ aplicarLote.onclick=()=>{
+   if(!confirmarOrden.checked){avisoLote.textContent='Confirmá primero el orden visual de las filas.';return;}
+   const filas=loteImportes.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+   if(filas.length!==controlesImportes.length){avisoLote.textContent='La cantidad de filas no coincide. No se cambiaron los campos.';return;}
+   const propuestas=filas.map((f,i)=>interpretarImportesOCR(f,Number(controlesImportes[i].entradas.bultos.value)));
+   if(propuestas.some(x=>!x)){avisoLote.textContent='Revisá las filas '+propuestas.map((x,i)=>x?null:i+1).filter(x=>x!==null).join(', ')+'. No se cambiaron los campos.';return;}
+   if(controlesImportes.some(c=>['iva','precio','descuento','subtotal'].some(k=>c.entradas[k].value.trim()!==''))){avisoLote.textContent='Hay importes ya ingresados. Para evitar sobrescribirlos, utilizá la validación individual.';return;}
+   propuestas.forEach((p,i)=>{const c=controlesImportes[i];for(const k of ['iva','precio','descuento','subtotal'])c.entradas[k].value=String(p[k]);c.textoImportes.value=filas[i];});
+   avisoLote.textContent='Importes propuestos. Verificá cada producto, IVA y descuento contra la factura. No se guardó nada.';
+   confirmarOrden.checked=false;
+ };
  lineas.forEach((linea,i)=>{
   const caja=document.createElement('div');caja.style='border:1px solid #d6e0e7;border-radius:8px;padding:12px;margin:10px 0;background:white';
   const encabezado=document.createElement('strong');encabezado.textContent='Renglón '+(i+1);caja.appendChild(encabezado);
@@ -1387,6 +1410,7 @@ for(const [nombre,clave,valor] of campos){const l=document.createElement('label'
     resultado.textContent='Importes coherentes. Confirmá que pertenecen a este producto y verificá IVA y descuento contra la factura.';
   };
   caja.appendChild(interpretar);
+  controlesImportes.push({entradas,textoImportes});
 
   const calcular=document.createElement('button');calcular.type='button';calcular.textContent='Calcular y pasar al formulario';calcular.onclick=()=>{
    const m=materiasFactura.find(x=>x.id===Number(select.value));
