@@ -1510,6 +1510,21 @@ function dibujarPendientesFactura(){
     td.appendChild(b);tr.appendChild(td);tb.appendChild(tr);
   }
 }
+// Prototipo aislado. Coincidencia conservadora por fecha, proveedor e ID; no prueba identidad fiscal.
+async function revisarDuplicados(db,fecha,proveedor,items){
+ const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/\s+/g,' ').toLowerCase();
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(fecha)||!norm(proveedor)||!items.length||items.some(x=>x.materia_prima_id==null||!Number.isFinite(Number(x.costo_unitario))||Number(x.costo_unitario)<=0))throw Error('Datos incompletos');
+ const ids=new Set(items.map(x=>String(x.materia_prima_id)));
+ const coincidencias=[];
+ for(let offset=0;offset<100000;offset+=100){
+  const {data,error}=await db.from('epa_historial_compras').select('id,fecha,proveedor,materia_prima_id,costo_unitario').eq('fecha',fecha).order('id',{ascending:true}).range(offset,offset+99);
+  if(error||!Array.isArray(data))throw Error('No se pudo verificar historial');
+  for(const h of data)if(norm(h.proveedor)===norm(proveedor)&&ids.has(String(h.materia_prima_id)))coincidencias.push(h);
+  if(data.length<100)return {bloquear:coincidencias.length>0,coincidencias};
+ }
+ throw Error('Historial demasiado extenso para verificar');
+}
+
 async function aprobarFactura(){
   const aviso=document.getElementById('facAviso');
   if(!pendientesFactura.length){aviso.textContent='No hay precios pendientes.';return;}
@@ -1532,6 +1547,15 @@ async function aprobarFactura(){
       costo_unitario:m.nuevo,
       unidad_base:m.unidad_base
     }));
+    aviso.textContent='Verificando posibles duplicados...';
+    let revision;
+    try{revision=await revisarDuplicados(db,fecha,proveedor,items);}
+    catch(e){aviso.textContent='Registro bloqueado: no se pudo verificar el historial. '+(e.message||String(e));return;}
+    if(revision.bloquear){
+      aviso.textContent='Registro bloqueado: '+revision.coincidencias.length+' coincidencias de proveedor, fecha y materia prima. Revisá el historial antes de continuar.';
+      return;
+    }
+    aviso.textContent='Guardando compras y comprobando fechas...';
     const {data,error}=await db.rpc('epa_registrar_compras_v7',{
       p_lote:lote,p_fecha:fecha,p_proveedor:proveedor,p_items:items
     });
