@@ -1296,7 +1296,7 @@ function interpretarImportesOCR(fila,bultos) {
   const numero=t=>Number(t.replace(/\s/g,'').replace(/[.,](?=\d{3}[.,])/g,'').replace(',','.'));
   const [iva,precio,descuento,subtotal]=m.slice(1).map(numero);
   if(![iva,precio,descuento,subtotal].every(Number.isFinite) ||
-     ![0,10.5,21,27].includes(iva) || precio<=0 || descuento<0 || descuento>=100 || subtotal<=0 ||
+     ![0,2.5,5,10.5,21,27].includes(iva) || precio<=0 || descuento<0 || descuento>=100 || subtotal<=0 ||
      Math.abs(bultos*precio*(1-descuento/100)-subtotal)>0.02) return null;
   return {iva,precio,descuento,subtotal};
 }
@@ -1434,7 +1434,7 @@ for(const [nombre,clave,valor] of campos){const l=document.createElement('label'
   resultado.textContent = 'Ingresá el porcentaje de IVA según la factura.';
   return;
 }const b=Number(entradas.bultos.value),q=Number(entradas.contenido.value),p=Number(entradas.precio.value),d=Number(entradas.descuento.value),v=Number(entradas.iva.value);
-   if(!m||![b,q,p,d,v].every(Number.isFinite)||b<=0||q<=0||p<=0||d<0||d>100||v<0||v>100){resultado.textContent='Revisá materia prima, cantidad, precio, descuento e IVA.';return;}
+   if(!m||![b,q,p,d,v].every(Number.isFinite)||b<=0||q<=0||p<=0||d<0||d>=100||![0,2.5,5,10.5,21,27].includes(v)){resultado.textContent='Revisá materia prima, cantidad, precio, descuento e IVA.';return;}
    const neto=b*p*(1-d/100);
    if(entradas.subtotal.value.trim()!==''){
      const impreso=Number(entradas.subtotal.value);
@@ -1443,7 +1443,9 @@ for(const [nombre,clave,valor] of campos){const l=document.createElement('label'
        return;
      }
    }
-   const costo=neto*(1+v/100)/(b*q);
+   const cantidadBase=b*q;
+   if(!Number.isFinite(cantidadBase)||cantidadBase<=0){resultado.textContent='Cantidad total fuera de rango.';return;}
+   const costo=neto*(1+v/100)/cantidadBase;
    if(!Number.isFinite(costo)||costo<=0){resultado.textContent='No se pudo calcular el costo.';return;}
    document.getElementById('facMateria').value=String(m.id);
    document.getElementById('facPrecio').value=costo.toFixed(4);
