@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {calcularRenglon,agregarLinea,resumirCantidades} from './renglones.mjs';
+const base={id:1,bultos:2,contenido:25,precio:25000,descuento:10,iva:21,subtotal:45000};
+const r=calcularRenglon(base);
+assert.equal(r.cantidadBase,50);
+assert.ok(Math.abs(r.costo-1089)<1e-8);
+assert.throws(()=>calcularRenglon({...base,subtotal:44000}));
+assert.throws(()=>calcularRenglon({...base,iva:15}));
+assert.throws(()=>calcularRenglon({...base,contenido:0}));
+assert.throws(()=>calcularRenglon({...base,descuento:100}));
+let ls=agregarLinea([],base,'1');
+ls=agregarLinea(ls,base,'2');
+ls=agregarLinea(ls,{...base,id:2},'3');
+assert.equal(resumirCantidades(ls).get(1),100);
+assert.equal(resumirCantidades(ls).get(2),50);
+assert.throws(()=>agregarLinea(ls,base,'1'));
+console.log('9 comprobaciones superadas');
