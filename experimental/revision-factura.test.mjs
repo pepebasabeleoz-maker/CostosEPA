@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {iniciarRevision,agregarRevision,verificarTotal} from './revision-factura.mjs';
+const f={cuit:'20-12345678-6',tipo:'FACTURA A',puntoVenta:'1',numero:'1',fecha:'2026-01-01',proveedor:'Ficticio'};
+const entrada={clave:'1',materia:{id:1,nombre:'Harina 000',unidad_base:'kg'},descripcion:'Harina 000',campos:{bultos:'2',contenido:'25',precio:'1000',descuento:'10',iva:'21',subtotal:'1800'}};
+test('bloquea duplicado con fecha diferente',()=>assert.throws(()=>iniciarRevision(f,[{...f,fecha:'2025-01-01'}]),/duplicada/));
+test('bloquea historial ausente',()=>assert.throws(()=>iniciarRevision(f,null),/Historial/));
+test('rechaza fecha inexistente',()=>assert.throws(()=>iniciarRevision({...f,fecha:'2026-02-30'},[]),/Fecha/));
+test('conserva dos renglones y concilia total',()=>{const s=agregarRevision(agregarRevision(iniciarRevision(f,[]),entrada),{...entrada,clave:'2'});const r=verificarTotal(s,'4.356,00');assert.equal(r.cantidades.get(1),100);assert.equal(r.estado,'revisado_sin_aprobar');});
+test('rechaza total inconsistente y borrador vacío',()=>{const s=iniciarRevision(f,[]);assert.throws(()=>verificarTotal(s,0),/Sin renglones/);assert.throws(()=>verificarTotal(agregarRevision(s,entrada),100),/inconsistente/);});
