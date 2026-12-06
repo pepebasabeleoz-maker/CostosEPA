@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {identidadFiscal,comprobarDuplicado} from './identidad-fiscal.mjs';
+const f={cuit:'20-12345678-6',tipo:'Factura A',puntoVenta:'1',numero:'42'};
+test('normaliza numeración',()=>assert.equal(identidadFiscal(f),identidadFiscal({...f,cuit:'20123456786',puntoVenta:'00001',numero:'00000042'})));
+test('detecta duplicado aunque cambie fecha',()=>assert.equal(comprobarDuplicado({...f,fecha:'2026-12-01'},[f]),true));
+test('distingue punto de venta y tipo',()=>{assert.equal(comprobarDuplicado({...f,puntoVenta:2},[f]),false);assert.equal(comprobarDuplicado({...f,tipo:'Factura B'},[f]),false);});
+test('rechaza identidad incompleta',()=>assert.throws(()=>identidadFiscal({...f,numero:''})));
+test('rechaza CUIT inválido',()=>assert.throws(()=>identidadFiscal({...f,cuit:'20123456780'})));
+test('rechaza historial ausente',()=>assert.throws(()=>comprobarDuplicado(f,null)));
