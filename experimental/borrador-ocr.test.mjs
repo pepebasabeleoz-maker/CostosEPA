@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {incorporarOCR,resumenBorrador} from './borrador-ocr.mjs';
+const base={clave:'1',materia:{id:1,nombre:'Harina 000',unidad_base:'kg'},campos:{bultos:'2',contenido:'25',precio:'1000',descuento:'10',iva:'21',subtotal:'1800'},descripcion:'HARINA 000',fecha:'2026-01-01',proveedor:'Proveedor ficticio'};
+const add=(lineas=[], cambios={})=>incorporarOCR(lineas,{...base,...cambios});
+test('conserva cantidad, descuento e IVA',()=>{const l=add()[0];assert.equal(l.cantidadBase,50);assert.equal(l.total,2178);assert.equal(l.costo,43.56);});
+test('no confunde 0000 con 000',()=>assert.throws(()=>add([],{descripcion:'HARINA 0000'}),/Variedad/));
+test('no confunde 000 con 0000',()=>assert.throws(()=>add([],{materia:{...base.materia,nombre:'Harina 0000'}}),/Variedad/));
+test('rechaza IVA vacío',()=>assert.throws(()=>add([],{campos:{...base.campos,iva:''}}),/obligatorio/));
+test('rechaza descuento vacío',()=>assert.throws(()=>add([],{campos:{...base.campos,descuento:' '}}),/obligatorio/));
+test('acepta descuento cero explícito',()=>assert.equal(add([],{campos:{...base.campos,descuento:'0',subtotal:'2000'}})[0].total,2420));
+test('rechaza mezcla de fechas y proveedores',()=>{const l=add();assert.throws(()=>add(l,{clave:'2',fecha:'2026-01-02'}),/mezclar/);assert.throws(()=>add(l,{clave:'2',proveedor:'Otro'}),/mezclar/);});
+test('acumula sin reemplazar líneas',()=>{const l=add(add(),{clave:'2'});assert.equal(l.length,2);assert.equal(resumenBorrador(l).cantidades.get(1),100);assert.equal(resumenBorrador(l).total,4356);});
+test('rechaza clave repetida',()=>assert.throws(()=>add(add()),/repetida/));
+test('rechaza subtotal incompatible',()=>assert.throws(()=>add([],{campos:{...base.campos,subtotal:'100'}}),/Subtotal/));
