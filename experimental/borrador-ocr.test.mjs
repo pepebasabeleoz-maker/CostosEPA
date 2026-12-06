@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {incorporarOCR,resumenBorrador} from './borrador-ocr.mjs';
+import {incorporarOCR,resumenBorrador,numeroAR} from './borrador-ocr.mjs';
 const base={clave:'1',materia:{id:1,nombre:'Harina 000',unidad_base:'kg'},campos:{bultos:'2',contenido:'25',precio:'1000',descuento:'10',iva:'21',subtotal:'1800'},descripcion:'HARINA 000',fecha:'2026-01-01',proveedor:'Proveedor ficticio'};
 const add=(lineas=[], cambios={})=>incorporarOCR(lineas,{...base,...cambios});
 test('conserva cantidad, descuento e IVA',()=>{const l=add()[0];assert.equal(l.cantidadBase,50);assert.equal(l.total,2178);assert.equal(l.costo,43.56);});
@@ -13,3 +13,9 @@ test('rechaza mezcla de fechas y proveedores',()=>{const l=add();assert.throws((
 test('acumula sin reemplazar líneas',()=>{const l=add(add(),{clave:'2'});assert.equal(l.length,2);assert.equal(resumenBorrador(l).cantidades.get(1),100);assert.equal(resumenBorrador(l).total,4356);});
 test('rechaza clave repetida',()=>assert.throws(()=>add(add()),/repetida/));
 test('rechaza subtotal incompatible',()=>assert.throws(()=>add([],{campos:{...base.campos,subtotal:'100'}}),/Subtotal/));
+
+test('interpreta moneda argentina con cuatro decimales',()=>assert.equal(numeroAR('$ 1.047,3410'),1047.341));
+test('conserva números nativos',()=>assert.equal(numeroAR(1047.341),1047.341));
+test('interpreta cantidades y porcentajes decimales',()=>{assert.equal(numeroAR('2,5'),2.5);assert.equal(numeroAR('10,25'),10.25);});
+test('rechaza formatos ambiguos o incompletos',()=>{for(const v of ['1,047.34','12.34','', '1,2,3',null,Infinity])assert.throws(()=>numeroAR(v));});
+test('integra importes argentinos en borrador',()=>{const l=add([],{campos:{bultos:'2',contenido:'25',precio:'1.000,00',descuento:'10,0',iva:'21,0',subtotal:'1.800,00'}})[0];assert.equal(l.total,2178);assert.equal(l.cantidadBase,50);});
