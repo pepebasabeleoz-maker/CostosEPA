@@ -1,0 +1,11 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {rentabilidadAlCierre} from './rentabilidad-historica.mjs';
+const f=(clave,fecha,total,estado='verificado')=>({clave,fecha,estado,lineas:[{id:'000',cantidadBase:10,total}]});
+const historial=[f('sim1','2026-10-18',8000),f('sim2','2026-10-31',10000),f('sim3','2026-11-01',15000),f('sim4','2026-10-30',20000,'pendiente')];
+const calcular=(fechaConsulta,h=historial)=>rentabilidadAlCierre({fechaConsulta,historial:h,lineas:[{id:'000',cantidadBase:2}],rendimiento:10,precioVenta:500});
+test('excluye compras futuras y pendientes',()=>assert.equal(calcular('2026-10-30').costoUnitario,160));
+test('incluye compras verificadas del día de cierre',()=>assert.equal(calcular('2026-10-31').costoUnitario,200));
+test('no usa costos actuales si falta historial',()=>assert.throws(()=>calcular('2026-10-17'),/Falta costo/));
+test('rechaza fecha inexistente',()=>assert.throws(()=>calcular('2026-02-30')));
+test('rechaza duplicados incluso posteriores al cierre',()=>assert.throws(()=>calcular('2026-10-31',[...historial,historial[2]]),/repetida/));
