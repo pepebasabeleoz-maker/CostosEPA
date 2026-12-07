@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {inventarioAlCierre} from './inventario-corte.mjs';
+const base={materias:[{id:'000',inicial:10,minimo:2}],historial:[],fechaCorte:'2026-10-19',fechaConsulta:'2026-10-31'};
+const compra=(clave,fecha)=>({clave,fecha,estado:'verificado',lineas:[{id:'000',cantidadBase:5}]});
+test('excluye compras anteriores e iguales al corte y posteriores a consulta',()=>assert.equal(inventarioAlCierre({...base,historial:[compra('a','2026-10-18'),compra('b','2026-10-19'),compra('c','2026-10-31'),compra('d','2026-11-01') ]})[0].existencia,15));
+test('excluye consumos ya incluidos en saldo inicial',()=>assert.equal(inventarioAlCierre({...base,movimientos:[{clave:'c',fecha:'2026-10-19',estado:'verificado',tipo:'consumo',id:'000',cantidadBase:3}]})[0].existencia,10));
+test('rechaza fecha inválida',()=>assert.throws(()=>inventarioAlCierre({...base,historial:[compra('a','2026-02-30')]})));
+test('rechaza duplicados incluso fuera del periodo',()=>assert.throws(()=>inventarioAlCierre({...base,historial:[compra('a','2026-10-18'),compra('a','2026-10-20')]})));
+test('rechaza consulta anterior al corte',()=>assert.throws(()=>inventarioAlCierre({...base,fechaConsulta:'2026-10-18'})));
