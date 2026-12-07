@@ -1331,8 +1331,14 @@ const lineas=candidatosV9(), destino=document.getElementById('facV5Renglones');d
  panelImportes.appendChild(etiquetaOrden);
  const aplicarLote=document.createElement('button');aplicarLote.type='button';aplicarLote.textContent='Proponer importes de todas las filas';
  const avisoLote=document.createElement('p');panelImportes.appendChild(aplicarLote);panelImportes.appendChild(avisoLote);destino.appendChild(panelImportes);
+ let ordenConfirmado=null;
+ const huellaOrden=()=>JSON.stringify([document.getElementById('facOcrTexto').value,loteImportes.value,controlesImportes.map(c=>[c.descripcion.value,c.select.value,c.textoImportes.value,Object.values(c.entradas).map(e=>e.value)])]);
+ const invalidarOrden=()=>{if(confirmarOrden.checked){confirmarOrden.checked=false;avisoLote.textContent='Los datos cambiaron. Volvé a confirmar el orden visual.';}ordenConfirmado=null;};
+ confirmarOrden.onchange=()=>{ordenConfirmado=confirmarOrden.checked?huellaOrden():null;};
+ destino.addEventListener('input',e=>{if(e.target!==confirmarOrden)invalidarOrden();});
+ destino.addEventListener('change',e=>{if(e.target!==confirmarOrden)invalidarOrden();});
  aplicarLote.onclick=()=>{
-   if(!confirmarOrden.checked){avisoLote.textContent='Confirmá primero el orden visual de las filas.';return;}
+   if(!confirmarOrden.checked||ordenConfirmado!==huellaOrden()){invalidarOrden();avisoLote.textContent='Confirmá primero el orden visual de las filas.';return;}
    const filas=loteImportes.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
    if(filas.length!==controlesImportes.length){avisoLote.textContent='La cantidad de filas no coincide. No se cambiaron los campos.';return;}
    const propuestas=filas.map((f,i)=>interpretarImportesOCR(f,Number(controlesImportes[i].entradas.bultos.value)));
@@ -1418,11 +1424,12 @@ for(const [nombre,clave,valor] of campos){const l=document.createElement('label'
   interpretar.onclick=()=>{
     const datos=interpretarImportesOCR(textoImportes.value,Number(entradas.bultos.value));
     if(!datos){resultado.textContent='Importes no reconocidos o subtotal inconsistente. Revisá el texto y los bultos; no se cambiaron los campos.';return;}
+    invalidarOrden();
     for(const clave of ['iva','precio','descuento','subtotal']) entradas[clave].value=String(datos[clave]);
     resultado.textContent='Importes coherentes. Confirmá que pertenecen a este producto y verificá IVA y descuento contra la factura.';
   };
   caja.appendChild(interpretar);
-  controlesImportes.push({entradas,textoImportes});
+  controlesImportes.push({entradas,textoImportes,descripcion,select});
 
   const calcular=document.createElement('button');calcular.type='button';calcular.textContent='Calcular y pasar al formulario';calcular.onclick=()=>{
    const m=materiasFactura.find(x=>String(x.id)===select.value);
