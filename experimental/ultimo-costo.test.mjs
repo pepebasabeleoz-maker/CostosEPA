@@ -8,3 +8,6 @@ test('ponderación y variedades separadas',()=>assert.equal(ultimo(1,[f('a','202
 test('borrador no altera costo',()=>assert.equal(ultimo(1,[f('a','2026-10-20','revisado_sin_aprobar',[l(1,100,1)])],99),99));
 test('empate requiere revisión',()=>assert.throws(()=>ultimo(1,[f('a','2026-10-20','verificado',[l(1,100,1)]),f('b','2026-10-20','verificado',[l(1,200,1)])])));
 test('duplicado bloqueado',()=>{const a=f('a','2026-10-20','verificado',[l(1,100,1)]);assert.throws(()=>ultimo(1,[a,a]));});
+
+test('historial sin renglones bloqueado',()=>assert.throws(()=>ultimo(1,[f('a','2026-10-20','verificado',null)]),/Renglones históricos/));
+test('desbordamiento de cantidad no genera costo falso',()=>assert.throws(()=>ultimo(1,[f('a','2026-10-20','verificado',[l(1,1,Number.MAX_VALUE),l(1,1,Number.MAX_VALUE)])]),/Acumulación histórica/));
