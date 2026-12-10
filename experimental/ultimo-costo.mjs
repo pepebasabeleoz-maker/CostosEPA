@@ -5,6 +5,7 @@ export function ultimoCostoVerificado(id,historial,costoActual=null){
   const grupos=new Map();
   for(const f of historial){
     if(f.estado!=='verificado') continue;
+    if(!Array.isArray(f.lineas)) throw Error('Renglones históricos no disponibles');
     const lineas=f.lineas.filter(l=>l.id===id);
     if(!lineas.length) continue;
     if(!f.clave || !/^\d{4}-\d{2}-\d{2}$/.test(f.fecha)||!Number.isFinite(Date.parse(f.fecha))||new Date(f.fecha).toISOString().slice(0,10)!==f.fecha) throw Error('Historial inválido');
@@ -14,6 +15,7 @@ export function ultimoCostoVerificado(id,historial,costoActual=null){
       if(![l.total,l.cantidadBase].every(v=>Number.isFinite(v)&&v>0)) throw Error('Renglón histórico inválido');
       total+=l.total; cantidad+=l.cantidadBase;
     }
+    if(!Number.isFinite(total)||!Number.isFinite(cantidad)) throw Error('Acumulación histórica inválida');
     const costo=total/cantidad;
     if(!Number.isFinite(costo)||costo<=0) throw Error('Costo inválido');
     grupos.set(f.clave,{fecha:f.fecha,costo,clave:f.clave});
