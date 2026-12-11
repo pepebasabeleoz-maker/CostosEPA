@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Costos EPA</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
 <style>
@@ -78,6 +80,16 @@ th,td {
 .tabla { overflow-x:auto; }
 .error { color:#b42318; }
 .exito { color:#16805d; }
+@media (max-width:600px) {
+  main { padding:12px; }
+  .card { padding:14px; min-width:0; }
+  .fila { grid-template-columns:minmax(0,1fr); }
+  input,select,textarea,button { font-size:16px; max-width:100%; }
+  button { min-height:44px; }
+  nav button { flex:1 1 130px; }
+  .tabla { max-width:100%; }
+  #facVista img { max-width:100%; height:auto; }
+}
 </style>
 </head>
 <body>
@@ -128,7 +140,7 @@ th,td {
 <h3>Lectura automática de la fotografía (OCR)</h3>
 <div style="padding:12px;margin:10px 0;border:1px solid #ccd3d9;border-radius:8px;background:white">
 <strong>Seleccionar zona de productos (V6)</strong>
-<p style="margin:8px 0">Elegí una foto arriba. Arrastrá con el mouse sobre la imagen para marcar únicamente la tabla de productos. Después presioná <strong>Usar zona seleccionada</strong> y leé la factura. También podés volver a la imagen completa.</p>
+<p style="margin:8px 0">Elegí una foto arriba. Arrastrá con el dedo o el mouse sobre la imagen para marcar únicamente la tabla de productos. Después presioná <strong>Usar zona seleccionada</strong> y leé la factura. También podés volver a la imagen completa.</p>
 <canvas id="facRecorteCanvas" style="display:none;width:100%;max-width:820px;height:auto;touch-action:none;cursor:crosshair;border:1px solid #b8c8d4"></canvas>
 <div><button type="button" id="facRecortarBtn" onclick="aplicarRecorteFactura()" disabled>Usar zona seleccionada</button>
 <button type="button" onclick="restablecerRecorteFactura()">Usar foto completa</button></div>
@@ -985,7 +997,12 @@ function inicializarSelectorRecorte(){
     document.getElementById('facRecorteEstado').textContent=valido?'Zona marcada. Presioná «Usar zona seleccionada».':'Seleccioná un área más grande.';
     dibujarSelectorRecorte();
   });
-  c.addEventListener('pointercancel',()=>{recorteArrastrando=false;});
+  c.addEventListener('pointercancel',()=>{
+    recorteArrastrando=false;recorteElegido=null;
+    document.getElementById('facRecortarBtn').disabled=true;
+    document.getElementById('facRecorteEstado').textContent='Selección cancelada. Volvé a marcar la zona.';
+    dibujarSelectorRecorte();
+  });
 }
 async function cargarSelectorRecorte(archivo){
   recorteFuente=null;recorteElegido=null;recorteImagen=null;
