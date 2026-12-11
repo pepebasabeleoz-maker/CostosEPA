@@ -130,7 +130,8 @@ th,td {
 <h2>Facturas · compras e historial (V8)</h2>
 <p>Adjuntá una foto JPG o PNG y usá el reconocimiento de texto. Revisá siempre el resultado: los precios y las cantidades pueden leerse incorrectamente. Los archivos no se guardan en Supabase.</p>
 <div class="fila">
-<label>Comprobante (foto o PDF)<input id="facArchivo" type="file" accept="image/*,application/pdf" onchange="previsualizarFactura()"></label>
+<label>Comprobante (foto o PDF)<input id="facArchivo" type="file" accept="image/*,application/pdf" onchange="seleccionarArchivoFactura(this)"></label>
+<label>Tomar fotografía<input id="facCamara" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onchange="seleccionarArchivoFactura(this)"></label>
 <label>Proveedor<input id="facProveedor" placeholder="Nombre del proveedor"></label>
 <label>Fecha<input id="facFecha" type="date"></label>
 </div>
@@ -1015,7 +1016,7 @@ async function cargarSelectorRecorte(archivo){
   const url=URL.createObjectURL(archivo);
   try{
     const img=new Image();img.src=url;await img.decode();
-    if(document.getElementById('facArchivo').files[0]!==archivo)return;
+    if(archivoFacturaSeleccionado()!==archivo)return;
     recorteImagen=img;
     // Mantener resolución original para recortar con precisión; limitar el tamaño de trabajo.
     const factor=Math.min(1,2600/Math.max(img.naturalWidth,img.naturalHeight));
@@ -1023,7 +1024,7 @@ async function cargarSelectorRecorte(archivo){
     c.height=Math.max(1,Math.round(img.naturalHeight*factor));
     c.style.display='block';dibujarSelectorRecorte();
     estado.textContent='Arrastrá sobre la foto para marcar solo la tabla de productos.';
-  }catch(e){estado.textContent='No se pudo abrir la foto para recortarla.';}
+  }catch(e){if(archivoFacturaSeleccionado()===archivo)estado.textContent='No se pudo abrir la foto para recortarla.';}
   finally{URL.revokeObjectURL(url);}
 }
 function aplicarRecorteFactura(){
@@ -1149,7 +1150,7 @@ const altaNitidez = pintar(nitidez);
   } finally {URL.revokeObjectURL(url);}
 }
 async function leerFacturaOCR() {
-  const archivo=document.getElementById('facArchivo').files[0];
+  const archivo=archivoFacturaSeleccionado();
   const estado=document.getElementById('facOcrEstado');
   const boton=document.getElementById('facLeerBtn');
   if(ocrFacturaEnCurso)return;
@@ -1158,6 +1159,7 @@ async function leerFacturaOCR() {
   }
   if(!window.Tesseract){estado.textContent='No se cargó Tesseract.js. Revisá internet y actualizá la página.';return;}
   ocrFacturaEnCurso=true;boton.disabled=true;variantesOCR=[];imagenesOCR=[];
+  for(const id of ['facArchivo','facCamara'])document.getElementById(id).disabled=true;
   let worker=null;
   try {
     estado.textContent=recorteFuente?'Preparando la zona seleccionada de productos...':'Preparando ampliación y contraste de la fotografía...';
@@ -1180,7 +1182,7 @@ async function leerFacturaOCR() {
     selector.value=String(mejor);cambiarVarianteOCR();
     estado.textContent='Lectura finalizada. Compará las 4 variantes; revisá especialmente cantidades, descuentos e IVA antes de ingresar precios.';
   } catch(e) {estado.textContent='No se pudo completar la lectura: '+(e?.message||String(e));}
-  finally {if(worker){try{await worker.terminate();}catch(_){}}ocrFacturaEnCurso=false;boton.disabled=false;}
+  finally {if(worker){try{await worker.terminate();}catch(_){}}ocrFacturaEnCurso=false;boton.disabled=false;for(const id of ['facArchivo','facCamara'])document.getElementById(id).disabled=false;}
 }
 async function copiarTextoFactura() {
   const campo = document.getElementById('facOcrTexto');
@@ -1492,8 +1494,25 @@ async function cargarMateriasFactura() {
   for(const m of materiasFactura){const o=document.createElement('option');o.value=m.id;o.textContent=m.nombre+' ('+m.unidad_base+')';sel.appendChild(o);}
   dibujarPendientesFactura();
 }
+function archivoFacturaSeleccionado(){
+  return document.getElementById('facCamara').files[0] || document.getElementById('facArchivo').files[0];
+}
+function seleccionarArchivoFactura(input){
+  if(!input.files[0] || ocrFacturaEnCurso)return;
+  const otro=document.getElementById(input.id==='facCamara'?'facArchivo':'facCamara');
+  otro.value='';
+  variantesOCR=[];imagenesOCR=[];
+  document.getElementById('facOcrTexto').value='';
+  for(const id of ['facOcrVariante','facOcrVista']){
+    const sel=document.getElementById(id);sel.replaceChildren();sel.disabled=true;
+  }
+  for(const id of ['facOcrImagenProcesada','facV5Renglones'])document.getElementById(id).replaceChildren();
+  document.getElementById('facV5Estado').textContent='';
+  document.getElementById('facOcrEstado').textContent='Nueva fotografía o comprobante: iniciá una lectura nueva.';
+  previsualizarFactura();
+}
 function previsualizarFactura(){
-  const f=document.getElementById('facArchivo').files[0];
+  const f=archivoFacturaSeleccionado();
   const vista=document.getElementById('facVista');vista.replaceChildren();
   if(urlFactura){URL.revokeObjectURL(urlFactura);urlFactura=null;}
   recorteFuente=null;recorteElegido=null;
