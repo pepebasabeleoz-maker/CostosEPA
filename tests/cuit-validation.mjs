@@ -14,7 +14,7 @@ export function canonicalCuit(value) {
 }
 export function tests(){
   // Secuencias sintéticas, no consultadas en registros fiscales.
-  const prefix="2099999999";
+  const prefix="2099999998";
   const weights=[5,4,3,2,7,6,5,4,3,2];
   const digit=(11-weights.reduce((s,w,i)=>s+w*Number(prefix[i]),0)%11)%11;
   const good=prefix+digit;
