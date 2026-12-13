@@ -1,0 +1,22 @@
+name: EPA isolated PostgreSQL tests
+on:
+  push:
+    branches: ['desarrollo/ocr-validacion']
+    paths:
+      - 'tests/sql/**'
+      - '.github/workflows/isolated-postgres.yml'
+permissions:
+  contents: read
+jobs:
+  postgres:
+    if: github.ref == 'refs/heads/desarrollo/ocr-validacion'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check shell syntax
+        run: bash -n tests/sql/run-isolated-postgres.sh
+      - name: Run disposable PostgreSQL tests
+        run: bash tests/sql/run-isolated-postgres.sh
