@@ -14,7 +14,7 @@ export function duplicateStatus(candidate, existing) {
   return unresolved ? 'review' : 'clear';
 }
 export function tests() {
-  const a = {issuer:'20999999990',type:'FA',point:'1',number:'123'};
+  const a = {issuer:'20999999980',type:'FA',point:'1',number:'123'};
   const prefix = a.issuer.slice(0,10);
   const weights = [5,4,3,2,7,6,5,4,3,2];
   a.issuer = prefix + ((11-weights.reduce((s,w,i)=>s+w*Number(prefix[i]),0)%11)%11);
