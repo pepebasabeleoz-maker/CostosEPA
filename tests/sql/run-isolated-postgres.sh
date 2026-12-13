@@ -11,6 +11,7 @@ done
 sql() { docker exec -i "$name" psql -X -U postgres -v ON_ERROR_STOP=1 "$@"; }
 sql < tests/sql/invoice-identity-unique-demo.sql
 sql < tests/sql/cuit-check-demo.sql
+sql < tests/sql/role-projection-demo.sql
 # Independent committed fixture for two concurrent sessions.
 sql <<'SQL'
 CREATE SCHEMA race_demo;
