@@ -1,0 +1,21 @@
+name: EPA isolated OCR tests
+on:
+  push:
+    branches: ['desarrollo/ocr-validacion']
+    paths:
+      - 'index.html'
+      - 'tests/ocr-importes*.cjs'
+      - '.github/workflows/isolated-ocr.yml'
+permissions:
+  contents: read
+jobs:
+  ocr:
+    if: github.ref == 'refs/heads/desarrollo/ocr-validacion'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Run synthetic OCR regression tests
+        run: node --test tests/ocr-importes-integracion.cjs tests/ocr-importes.test.cjs
