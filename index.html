@@ -1454,6 +1454,17 @@ for(const [nombre,clave,valor] of campos){const l=document.createElement('label'
     resultado.textContent='Importes coherentes. Confirmá que pertenecen a este producto y verificá IVA y descuento contra la factura.';
   };
   caja.appendChild(interpretar);
+  // Proponer automáticamente solo importes de la misma línea física.
+  // No asociar por posición entre variantes ni completar valores ausentes.
+  const colaImportes = linea.match(/(?:^|\s)(\d{1,2}[.,]\d{2}\s*%\s+\d+(?:[.,]\d{3})*[.,]\s*\d{2}\s+\d{1,3}[.,]\d{2}\s*%?\s+\d+(?:[.,]\d{3})*[.,]\s*\d{2})$/);
+  if (colaImportes && entradas.bultos.value.trim() !== '') {
+    const propuesta = interpretarImportesOCR(colaImportes[1], Number(entradas.bultos.value));
+    if (propuesta) {
+      textoImportes.value = colaImportes[1];
+      for (const clave of ['iva','precio','descuento','subtotal']) entradas[clave].value = String(propuesta[clave]);
+      resultado.textContent = 'Importes detectados automáticamente en el mismo renglón. Verificá todos los campos contra la factura.';
+    }
+  }
   controlesImportes.push({entradas,textoImportes,descripcion,select});
 
   const calcular=document.createElement('button');calcular.type='button';calcular.textContent='Calcular y pasar al formulario';calcular.onclick=()=>{
