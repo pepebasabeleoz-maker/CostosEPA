@@ -1312,7 +1312,13 @@ function identificarMateriaV9(linea) {
 function interpretarImportesOCR(fila,bultos) {
   const m=String(fila).trim().match(/^(\d{1,2}[.,]\d{2})\s*%\s+(\d+(?:[.,]\d{3})*[.,]\s*\d{2})\s+(\d{1,3}[.,]\d{2})\s*%?\s+(\d+(?:[.,]\d{3})*[.,]\s*\d{2})$/);
   if(!m || !Number.isFinite(bultos) || bultos<=0) return null;
-  const numero=t=>Number(t.replace(/\s/g,'').replace(/[.,](?=\d{3}[.,])/g,'').replace(',','.'));
+  function numeroOCR(t){
+ const s=t.replace(/\s/g,'');
+ if(!/^(?:\d+|\d{1,3}(?:\.\d{3})+),\d{2}$|^(?:\d+|\d{1,3}(?:,\d{3})+)\.\d{2}$/.test(s)) return NaN;
+ const i=Math.max(s.lastIndexOf(','),s.lastIndexOf('.'));
+ return Number(s.slice(0,i).replace(/[.,]/g,'')+'.'+s.slice(i+1));
+}
+  const numero=numeroOCR;
   const [iva,precio,descuento,subtotal]=m.slice(1).map(numero);
   if(![iva,precio,descuento,subtotal].every(Number.isFinite) ||
      ![0,2.5,5,10.5,21,27].includes(iva) || precio<=0 || descuento<0 || descuento>=100 || subtotal<=0 ||
