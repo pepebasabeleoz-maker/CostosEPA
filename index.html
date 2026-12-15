@@ -1221,7 +1221,7 @@ function elegirLecturaOCR(variantes, candidatos, interpretar) {
     let conciliadas = 0;
     for (const fila of filas) {
       const cantidad = cantidadBultosOCR(fila);
-      const cola = fila.match(/(?:^|\s)(\d{1,2}[.,]\d{2}\s*%\s+\d+(?:[.,]\d{3})*[.,]\s*\d{2}\s+\d{1,3}[.,]\d{2}\s*%?\s+\d+(?:[.,]\d{3})*[.,]\s*\d{2})$/);
+      const cola = fila.match(patronColaImportesOCR());
       if (cantidad !== null && cola && interpretar(cola[1], cantidad)) conciliadas++;
     }
     return [conciliadas, filas.length, Number(v.confianza)||0];
@@ -1292,8 +1292,9 @@ function identificarMateriaV9(linea) {
 
 // Interpretación conservadora de una sola fila de la zona de importes.
 // Orden Diamante: IVA, precio neto por bulto, descuento, subtotal neto.
+function patronColaImportesOCR() { return /(?:^|\s)(\d{1,2}(?:[.,]\d{1,2})?\s*%\s+\d+(?:[.,]\d{3})*[.,]\s*\d{2}\s+\d{1,3}(?:[.,]\d{1,2})?\s*%?\s+\d+(?:[.,]\d{3})*[.,]\s*\d{2})$/; }
 function interpretarImportesOCR(fila,bultos) {
-  const m=String(fila).trim().match(/^(\d{1,2}[.,]\d{2})\s*%\s+(\d+(?:[.,]\d{3})*[.,]\s*\d{2})\s+(\d{1,3}[.,]\d{2})\s*%?\s+(\d+(?:[.,]\d{3})*[.,]\s*\d{2})$/);
+  const m=String(fila).trim().match(/^(\d{1,2}(?:[.,]\d{1,2})?)\s*%\s+(\d+(?:[.,]\d{3})*[.,]\s*\d{2})\s+(\d{1,3}(?:[.,]\d{1,2})?)\s*%?\s+(\d+(?:[.,]\d{3})*[.,]\s*\d{2})$/);
   if(!m || !Number.isFinite(bultos) || bultos<=0) return null;
   function numeroOCR(t){
  const s=t.replace(/\s/g,'');
@@ -1302,7 +1303,8 @@ function interpretarImportesOCR(fila,bultos) {
  return Number(s.slice(0,i).replace(/[.,]/g,'')+'.'+s.slice(i+1));
 }
   const numero=numeroOCR;
-  const [iva,precio,descuento,subtotal]=m.slice(1).map(numero);
+  const porcentaje = t => Number(t.replace(',', '.'));
+  const [iva,precio,descuento,subtotal]=[porcentaje(m[1]),numero(m[2]),porcentaje(m[3]),numero(m[4])];
   if(![iva,precio,descuento,subtotal].every(Number.isFinite) ||
      ![0,2.5,5,10.5,21,27].includes(iva) || precio<=0 || descuento<0 || descuento>=100 || subtotal<=0 ||
      Math.abs(bultos*precio*(1-descuento/100)-subtotal)>0.02) return null;
@@ -1326,7 +1328,7 @@ const lineas=candidatosV9(), destino=document.getElementById('facV5Renglones');d
  extraerLote.onclick=()=>{
    if(loteImportes.value.trim()){avisoLote.textContent='Ya hay texto en la zona de importes; no se reemplazó.';return;}
    const filas=document.getElementById('facOcrTexto').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
-   const patron=/(?:^|\s)(\d{1,2}[.,]\d{2}\s*%\s+\d+(?:[.,]\d{3})*[.,]\s*\d{2}\s+\d{1,3}[.,]\d{2}\s*%?\s+\d+(?:[.,]\d{3})*[.,]\s*\d{2})$/;
+   const patron=patronColaImportesOCR();
    const halladas=filas.map(f=>f.match(patron)).filter(Boolean).map(m=>m[1]);
    if(!halladas.length||halladas.length!==controlesImportes.length){avisoLote.textContent='No se encontró una fila de importes por producto. Usá el recorte o la entrada manual.';return;}
    if(halladas.some((f,i)=>!interpretarImportesOCR(f,Number(controlesImportes[i].entradas.bultos.value)))){avisoLote.textContent='Los importes encontrados no coinciden con las cantidades. Revisá el OCR.';return;}
@@ -1430,7 +1432,7 @@ for(const [nombre,clave,valor] of campos){const l=document.createElement('label'
   caja.appendChild(interpretar);
   // Proponer automáticamente solo importes de la misma línea física.
   // No asociar por posición entre variantes ni completar valores ausentes.
-  const colaImportes = linea.match(/(?:^|\s)(\d{1,2}[.,]\d{2}\s*%\s+\d+(?:[.,]\d{3})*[.,]\s*\d{2}\s+\d{1,3}[.,]\d{2}\s*%?\s+\d+(?:[.,]\d{3})*[.,]\s*\d{2})$/);
+  const colaImportes = linea.match(patronColaImportesOCR());
   if (colaImportes && entradas.bultos.value.trim() !== '') {
     const propuesta = interpretarImportesOCR(colaImportes[1], Number(entradas.bultos.value));
     if (propuesta) {
