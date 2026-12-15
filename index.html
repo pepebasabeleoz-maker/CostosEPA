@@ -1209,14 +1209,20 @@ function candidatosV5(texto){
 
 
 
+function cantidadBultosOCR(fila) {
+  const m = String(fila).toUpperCase().match(/(?:^|\s)(\d+(?:[.,]\d{1,3})?)(?:\s+000)?\s*(?:\(\*\)|\(\+\))?\s*(?=HARINA\b|AZ[UÚ]CAR\b|MANTECA\b|MARGARINA\b|QUESO\b|ACEITE\b|CHOCOLATE\b|FRAMBUESA\b|CREMA\b|LECHE\b|CACAO\b|ALMENDRA\b|PISTACHO\b|FRUTILLA\b|BANANA\b|TOMATE\b|HUEVO\b|LEVADURA\b|SAL\b|DULCE\b)/);
+  const n = m ? Number(m[1].replace(',', '.')) : NaN;
+  return Number.isFinite(n) && n > 0 && n < 1000 ? n : null;
+}
+
 function elegirLecturaOCR(variantes, candidatos, interpretar) {
   const evaluar = v => {
     const filas = candidatos(v.texto);
     let conciliadas = 0;
     for (const fila of filas) {
-      const cantidad = fila.toUpperCase().match(/(?:^|\s)(\d+(?:[.,]\d{1,3})?)(?:\s+000)?\s*(?:\(\*\)|\(\+\))?\s*(?=HARINA|AZUCAR|AZÚCAR)/);
+      const cantidad = cantidadBultosOCR(fila);
       const cola = fila.match(/(?:^|\s)(\d{1,2}[.,]\d{2}\s*%\s+\d+(?:[.,]\d{3})*[.,]\s*\d{2}\s+\d{1,3}[.,]\d{2}\s*%?\s+\d+(?:[.,]\d{3})*[.,]\s*\d{2})$/);
-      if (cantidad && cola && interpretar(cola[1], Number(cantidad[1].replace(',', '.')))) conciliadas++;
+      if (cantidad !== null && cola && interpretar(cola[1], cantidad)) conciliadas++;
     }
     return [conciliadas, filas.length, Number(v.confianza)||0];
   };
@@ -1383,18 +1389,9 @@ const datosOCR = (() => {
   campos[3][2] = '';
   campos[4][2] = '';
 
-  // Detectar cantidad de bultos
-  const cantidad = texto.match(
-    /(?:^|\s)(\d+(?:[.,]\d{1,3})?)(?:\s+000)?\s*(?:\(\*\)|\(\+\))?\s*(?=HARINA|AZUCAR|AZÚCAR)/
-  );
-
-  if (cantidad) {
-    const n = numero(cantidad[1]);
-
-    if (Number.isFinite(n) && n > 0 && n < 1000) {
-      campos[0][2] = String(n);
-    }
-  }
+  // Usar la misma extracción que la selección de variantes.
+  const cantidad = cantidadBultosOCR(texto);
+  if (cantidad !== null) campos[0][2] = String(cantidad);
 
   // Detectar presentacion y errores de lectura
   const presentacion = texto.match(
