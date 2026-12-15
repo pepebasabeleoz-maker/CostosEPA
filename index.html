@@ -1452,6 +1452,17 @@ for(const [nombre,clave,valor] of campos){const l=document.createElement('label'
       resultado.textContent = 'Importes detectados automáticamente en el mismo renglón. Verificá todos los campos contra la factura.';
     }
   }
+  // Una descripción editada puede corresponder a otro producto o cantidad.
+  // Invalidar las propuestas anteriores; nunca trasladar importes obsoletos.
+  descripcion.addEventListener('input', () => {
+    invalidarOrden();
+    select.value = '';
+    for (const clave of ['bultos','contenido','iva','precio','descuento','subtotal']) {
+      entradas[clave].value = '';
+    }
+    textoImportes.value = '';
+    resultado.textContent = 'Descripción modificada. Volvé a identificar el producto y verificar cantidades e importes.';
+  });
   controlesImportes.push({entradas,textoImportes,descripcion,select});
 
   const calcular=document.createElement('button');calcular.type='button';calcular.textContent='Calcular y pasar al formulario';calcular.onclick=()=>{
