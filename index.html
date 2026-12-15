@@ -1178,7 +1178,7 @@ async function leerFacturaOCR() {
     const selector=document.getElementById('facOcrVariante');selector.replaceChildren();
     variantesOCR.forEach((v,i)=>{const o=document.createElement('option');o.value=i;o.textContent=v.nombre+' (confianza OCR '+v.confianza.toFixed(0)+'%)';selector.appendChild(o);});
     selector.disabled=false;
-    const mejor=variantesOCR.reduce((indice,v,i)=>v.confianza>variantesOCR[indice].confianza?i:indice,0);
+    const mejor=elegirLecturaOCR(variantesOCR,candidatosV5,interpretarImportesOCR);
     selector.value=String(mejor);cambiarVarianteOCR();
     estado.textContent='Lectura finalizada. Compará las 4 variantes; revisá especialmente cantidades, descuentos e IVA antes de ingresar precios.';
   } catch(e) {estado.textContent='No se pudo completar la lectura: '+(e?.message||String(e));}
@@ -1209,55 +1209,32 @@ function candidatosV5(texto){
 
 
 
-function candidatosV9() {
-  const textos = [
-    document.getElementById('facOcrTexto').value,
-    ...variantesOCR.map(v => v.texto)
-  ];
-
-  const lecturas = textos.map(texto =>
-    candidatosV5(texto).map(linea => ({
-      linea,
-      clave: normalizarV5(linea)
-        .replace(/^\s*\d{4,8}\s+/, '')
-        .replace(/\s+/g, ' ')
-        .trim()
-    })).filter(item => item.clave)
-  );
-
-  // Elegir la lectura con mayor cantidad de
-  // productos distintos, no de líneas repetidas.
-  const evaluar = lectura => {
-    const claves = new Set();
-    for (const item of lectura) {
-      claves.add(item.clave);
+function elegirLecturaOCR(variantes, candidatos, interpretar) {
+  const evaluar = v => {
+    const filas = candidatos(v.texto);
+    let conciliadas = 0;
+    for (const fila of filas) {
+      const cantidad = fila.toUpperCase().match(/(?:^|\s)(\d+(?:[.,]\d{1,3})?)(?:\s+000)?\s*(?:\(\*\)|\(\+\))?\s*(?=HARINA|AZUCAR|AZÚCAR)/);
+      const cola = fila.match(/(?:^|\s)(\d{1,2}[.,]\d{2}\s*%\s+\d+(?:[.,]\d{3})*[.,]\s*\d{2}\s+\d{1,3}[.,]\d{2}\s*%?\s+\d+(?:[.,]\d{3})*[.,]\s*\d{2})$/);
+      if (cantidad && cola && interpretar(cola[1], Number(cantidad[1].replace(',', '.')))) conciliadas++;
     }
-    return claves.size;
+    return [conciliadas, filas.length, Number(v.confianza)||0];
   };
-
-  const mejor = lecturas.reduce(
-    (actual, lectura) =>
-      evaluar(lectura) > evaluar(actual) ? lectura : actual,
-    []
-  );
-
-  // Quitar solamente líneas idénticas.
-  // Conservar compras con diferente marca,
-  // presentación o descripción.
-  const vistos = new Set();
-  const resultado = [];
-
-  for (const item of mejor) {
-    if (vistos.has(item.clave)) continue;
-    vistos.add(item.clave);
-    resultado.push(item.linea);
-  }
-
-  return resultado.slice(0, 60);
+  const puntuaciones = variantes.map(evaluar);
+  return puntuaciones.reduce((mejor, actual, i) => {
+    const anterior = puntuaciones[mejor];
+    for (let j=0;j<actual.length;j++) {
+      if (actual[j] !== anterior[j]) return actual[j] > anterior[j] ? i : mejor;
+    }
+    return mejor;
+  }, 0);
 }
 
-
-  
+function candidatosV9() {
+  // Una sola lectura: no mezclar productos e importes de variantes distintas.
+  // Conservar renglones idénticos: pueden representar compras distintas.
+  return candidatosV5(document.getElementById('facOcrTexto').value);
+}
 
 function identificarMateriaV9(linea) {
   const texto = normalizarV5(linea);
