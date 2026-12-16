@@ -1213,13 +1213,29 @@ function contenidoBaseOCR(texto, unidadBase) {
   const unidades = {kg:['masa',1000], g:['masa',1], l:['volumen',1000], ml:['volumen',1], unidad:['conteo',1], un:['conteo',1], u:['conteo',1]};
   const base = unidades[String(unidadBase || '').trim().toLowerCase()];
   if (!base) return null;
-  const matches = [...String(texto).matchAll(/[X×]\s*(\d+(?:[.,]\d+)?)\s*(KG|G|ML|L|UNIDAD|UN|U)(?![\p{L}\d])/giu)];
+  const fuente = String(texto);
+  const matches = [...fuente.matchAll(/[X×]\s*(\d+(?:[.,]\d+)?)\s*(KG|G|ML|L|UNIDAD|UN|U)(?![\p{L}\d])/giu)];
   if (matches.length !== 1) return null;
-  const [, cantidad, unidad] = matches[0];
+  const m = matches[0];
+  const [, cantidad, unidad] = m;
   const origen = unidades[unidad.toLowerCase()];
+  const prefijo = fuente.slice(0,m.index);
+  const factor = prefijo.match(/(?:^|\s)(\d+(?:[.,]\d+)?)\s*$/);
+  let multiplicador = 1;
+  if (factor) {
+    const anterior = prefijo.slice(0,factor.index);
+    if (/\bharina\s*$/i.test(anterior) && /^0{3,4}$/.test(factor[1])) {
+      // Variedad de harina, no multiplicador.
+    } else {
+      if (!/^[1-9]\d{0,2}$/.test(factor[1]) || /[X×]\s*$/.test(anterior)) return null;
+      // Exigir descripción antes del multiplicador para no usar la cantidad comprada.
+      if (!/\p{L}/u.test(anterior)) return null;
+      multiplicador = Number(factor[1]);
+    }
+  } else if (/\d\s*$/.test(prefijo)) return null;
   const n = Number(cantidad.replace(',', '.'));
   if (origen[0] !== base[0] || !Number.isFinite(n) || n <= 0) return null;
-  const valor = n * origen[1] / base[1];
+  const valor = multiplicador * n * origen[1] / base[1];
   return Number.isFinite(valor) && valor > 0 ? valor : null;
 }
 
