@@ -1203,7 +1203,7 @@ function candidatosV5(texto){
  const lineas=texto.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
  const patron=/\b(harina|azucar|manteca|margarina|queso|aceite|chocolate|frambuesa|crema|leche|cacao|almendra|pistacho|frutilla|banana|tomate|huevo|levadura|sal|dulce)\b/i;
  // No truncar facturas extensas ni descartar filas largas con importes conciliables.
- return lineas.filter(x=>patron.test(normalizarV5(x)) && (x.length<220 || (cantidadBultosOCR(x)!==null && patronColaImportesOCR().test(x))));
+ return lineas.filter(x=>(patron.test(normalizarV5(x)) && (x.length<220 || (cantidadBultosOCR(x)!==null && patronColaImportesOCR().test(x)))) || cantidadGenericaOCR(x)!==null);
 }
 /* V9: recuperación de productos y coincidencias seguras.
    No modifica datos en Supabase. */
@@ -1240,10 +1240,21 @@ function contenidoBaseOCR(texto, unidadBase) {
   return Number.isFinite(valor) && valor > 0 ? valor : null;
 }
 
+function cantidadGenericaOCR(fila) {
+  const texto=String(fila).trim();
+  const cola=texto.match(patronColaImportesOCR());
+  if(!cola) return null;
+  const prefijo=texto.slice(0,cola.index).trim();
+  const m=prefijo.match(/^(\d+(?:[.,]\d{1,3})?)\s+(?:\(\*\)\s*|\(\+\)\s*)?(\p{L}[\s\S]*)$/u);
+  if(!m || /^(?:total|subtotal|iva|descuento|saldo|importe|bonificaci[oó]n)\b/i.test(m[2])) return null;
+  const n=Number(m[1].replace(',','.'));
+  return n>0 && n<1000 && interpretarImportesOCR(cola[1],n) ? n : null;
+}
+
 function cantidadBultosOCR(fila) {
   const m = String(fila).toUpperCase().match(/(?:^|\s)(\d+(?:[.,]\d{1,3})?)(?:\s+000)?\s*(?:\(\*\)|\(\+\))?\s*(?=HARINA\b|AZ[UÚ]CAR\b|MANTECA\b|MARGARINA\b|QUESO\b|ACEITE\b|CHOCOLATE\b|FRAMBUESA\b|CREMA\b|LECHE\b|CACAO\b|ALMENDRA\b|PISTACHO\b|FRUTILLA\b|BANANA\b|TOMATE\b|HUEVO\b|LEVADURA\b|SAL\b|DULCE\b)/);
   const n = m ? Number(m[1].replace(',', '.')) : NaN;
-  return Number.isFinite(n) && n > 0 && n < 1000 ? n : null;
+  return Number.isFinite(n) && n > 0 && n < 1000 ? n : cantidadGenericaOCR(fila);
 }
 
 function elegirLecturaOCR(variantes, candidatos, interpretar) {
