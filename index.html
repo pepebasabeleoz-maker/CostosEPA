@@ -1480,6 +1480,12 @@ for(const [nombre,clave,valor] of campos){const l=document.createElement('label'
     textoImportes.value = '';
     resultado.textContent = 'Descripción modificada. Volvé a identificar el producto y verificar cantidades e importes.';
   });
+  // Una cantidad editada invalida los importes propuestos para esa cantidad.
+  entradas.bultos.addEventListener('input', () => {
+    invalidarOrden();
+    for (const clave of ['iva','precio','descuento','subtotal']) entradas[clave].value = '';
+    resultado.textContent = 'Cantidad modificada. Volvé a validar los importes del renglón.';
+  });
   controlesImportes.push({entradas,textoImportes,descripcion,select});
 
   const calcular=document.createElement('button');calcular.type='button';calcular.textContent='Calcular y pasar al formulario';calcular.onclick=()=>{
