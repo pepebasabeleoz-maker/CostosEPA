@@ -1201,8 +1201,9 @@ async function copiarTextoFactura() {
 function normalizarV5(t){return String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();}
 function candidatosV5(texto){
  const lineas=texto.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
- const patron=/(harina|azucar|manteca|margarina|queso|aceite|chocolate|frambuesa|crema|leche|cacao|almendra|pistacho|frutilla|banana|tomate|huevo|levadura|sal\b|dulce)/i;
- return lineas.filter(x=>patron.test(normalizarV5(x)) && x.length<220).slice(0,30);
+ const patron=/\b(harina|azucar|manteca|margarina|queso|aceite|chocolate|frambuesa|crema|leche|cacao|almendra|pistacho|frutilla|banana|tomate|huevo|levadura|sal|dulce)\b/i;
+ // No truncar facturas extensas ni descartar filas largas con importes conciliables.
+ return lineas.filter(x=>patron.test(normalizarV5(x)) && (x.length<220 || (cantidadBultosOCR(x)!==null && patronColaImportesOCR().test(x))));
 }
 /* V9: recuperación de productos y coincidencias seguras.
    No modifica datos en Supabase. */
