@@ -1454,8 +1454,13 @@ const datosOCR = (() => {
   const contenido = contenidoBaseOCR(texto, materiaDetectada?.unidad_base);
   if (contenido !== null) campos[1][2] = String(contenido);
 
-  // IVA, precio y descuento requieren revision
-  // No asumir valores cuando el OCR mezcla columnas
+  // Proponer automáticamente solo importes de la misma fila conciliada.
+  // La revisión visual sigue siendo obligatoria antes de guardar.
+  const cola = texto.match(patronColaImportesOCR());
+  const propuesta = cantidad !== null && cola ? interpretarImportesOCR(cola[1], cantidad) : null;
+  if (propuesta) for (const campo of campos) {
+    if (Object.prototype.hasOwnProperty.call(propuesta, campo[1])) campo[2] = String(propuesta[campo[1]]);
+  }
 
   return true;
 })();
