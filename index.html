@@ -1265,11 +1265,11 @@ function elegirLecturaOCR(variantes, candidatos, interpretar) {
       const m = linea.trim().match(/^(?:subtotal\s+neto|neto\s+gravado|importe\s+neto)\s*:?\s*\$?\s*((?:\d+|\d{1,3}(?:\.\d{3})+),\d{2})$/i);
       if (m) valores.add(Number(m[1].replace(/\./g,'').replace(',','.')));
     }
-    return valores.size === 1 ? [...valores][0] : null;
+    return valores.size > 1 ? NaN : valores.size === 1 ? [...valores][0] : null;
   };
   const referencias = variantes.map(v => neto(v.texto));
-  const distintas = [...new Set(referencias.filter(x => x !== null))];
-  const objetivo = distintas.length === 1 && referencias.filter(x => x === distintas[0]).length >= 2 ? distintas[0] : null;
+  const distintas = [...new Set(referencias.filter(Number.isFinite))];
+  const objetivo = !referencias.some(Number.isNaN) && distintas.length === 1 && referencias.filter(x => x === distintas[0]).length >= 2 ? distintas[0] : null;
   const evaluar = v => {
     const filas = candidatos(v.texto);
     let conciliadas = 0, suma = 0;
