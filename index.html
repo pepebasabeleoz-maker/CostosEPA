@@ -1258,15 +1258,29 @@ function cantidadBultosOCR(fila) {
 }
 
 function elegirLecturaOCR(variantes, candidatos, interpretar) {
+  // Solo subtotales netos explícitos; nunca inferirlos del total final.
+  const neto = texto => {
+    const valores = new Set();
+    for (const linea of String(texto).split(/\r?\n/)) {
+      const m = linea.trim().match(/^(?:subtotal\s+neto|neto\s+gravado|importe\s+neto)\s*:?\s*\$?\s*((?:\d+|\d{1,3}(?:\.\d{3})+),\d{2})$/i);
+      if (m) valores.add(Number(m[1].replace(/\./g,'').replace(',','.')));
+    }
+    return valores.size === 1 ? [...valores][0] : null;
+  };
+  const referencias = variantes.map(v => neto(v.texto));
+  const distintas = [...new Set(referencias.filter(x => x !== null))];
+  const objetivo = distintas.length === 1 && referencias.filter(x => x === distintas[0]).length >= 2 ? distintas[0] : null;
   const evaluar = v => {
     const filas = candidatos(v.texto);
-    let conciliadas = 0;
+    let conciliadas = 0, suma = 0;
     for (const fila of filas) {
       const cantidad = cantidadBultosOCR(fila);
       const cola = fila.match(patronColaImportesOCR());
-      if (cantidad !== null && cola && interpretar(cola[1], cantidad)) conciliadas++;
+      const datos = cantidad !== null && cola ? interpretar(cola[1], cantidad) : null;
+      if (datos) { conciliadas++; suma += Math.round(datos.subtotal * 100); }
     }
-    return [conciliadas, filas.length, Number(v.confianza)||0];
+    const cobertura = objetivo !== null && filas.length > 0 && conciliadas === filas.length && Math.abs(suma - Math.round(objetivo * 100)) <= 2;
+    return [Number(cobertura), conciliadas, filas.length, Number(v.confianza)||0];
   };
   const puntuaciones = variantes.map(evaluar);
   return puntuaciones.reduce((mejor, actual, i) => {
