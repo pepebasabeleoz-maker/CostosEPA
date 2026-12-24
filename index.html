@@ -1203,7 +1203,7 @@ function candidatosV5(texto){
  const lineas=texto.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
  const patron=/\b(harina|azucar|manteca|margarina|queso|aceite|chocolate|frambuesa|crema|leche|cacao|almendra|pistacho|frutilla|banana|tomate|huevo|levadura|sal|dulce)\b/i;
  // No truncar facturas extensas ni descartar filas largas con importes conciliables.
- return lineas.filter(x=>(patron.test(normalizarV5(x)) && (x.length<220 || (cantidadBultosOCR(x)!==null && patronColaImportesOCR().test(x)))) || cantidadGenericaOCR(x)!==null);
+ return lineas.filter(x=>!/^EL SABOR DEL\b/i.test(x) && ((patron.test(normalizarV5(x)) && (x.length<220 || (cantidadBultosOCR(x)!==null && patronColaImportesOCR().test(x)))) || cantidadGenericaOCR(x)!==null));
 }
 /* V9: recuperación de productos y coincidencias seguras.
    No modifica datos en Supabase. */
@@ -1214,7 +1214,7 @@ function contenidoBaseOCR(texto, unidadBase) {
   const unidades = {kg:['masa',1000], g:['masa',1], l:['volumen',1000], ml:['volumen',1], unidad:['conteo',1], un:['conteo',1], u:['conteo',1]};
   const base = unidades[String(unidadBase || '').trim().toLowerCase()];
   if (!base) return null;
-  const fuente = String(texto);
+  const fuente = String(texto).replace(/\bKGS\b/gi,'KG').replace(/\bGRS?\b/gi,'G').replace(/\bLTS?\b/gi,'L');
   const matches = [...fuente.matchAll(/[X×]\s*(\d+(?:[.,]\d+)?)\s*(KG|G|ML|L|UNIDAD|UN|U)(?![\p{L}\d])/giu)];
   if (matches.length !== 1) return null;
   const m = matches[0];
@@ -1241,7 +1241,7 @@ function contenidoBaseOCR(texto, unidadBase) {
 }
 
 function cantidadGenericaOCR(fila) {
-  const texto=String(fila).trim();
+  const texto=String(fila).trim().replace(/^(?=[A-Z0-9]*\d)[A-Z0-9]{4,}\s+(?=\d+[.,]\d{1,3}\s)/i,'');
   const cola=texto.match(patronColaImportesOCR());
   if(!cola) return null;
   const prefijo=texto.slice(0,cola.index).trim();
@@ -1436,6 +1436,7 @@ if (materiaDetectada) {
 
 const datosOCR = (() => {
   const texto = descripcion.value
+    .replace(/(\d[.,]\d{2,4})[.]\s+(?=\d)/g,'$1 ')
     .toUpperCase()
     .replace(/\s+/g, ' ');
 
