@@ -1240,6 +1240,18 @@ function contenidoBaseOCR(texto, unidadBase) {
   return Number.isFinite(valor) && valor > 0 ? valor : null;
 }
 
+function factorCantidadOCR(fila, unidadBase) {
+  const m=String(fila).trim().match(/^(?:(?:[A-Z]*\d[A-Z0-9]{3,})\s+)?\d+(?:[.,]\d{1,3})?\s+(KGS?|BDE|GRS?|LTS?|UN)\s+\p{L}/iu);
+  if (!m) return contenidoBaseOCR(fila, unidadBase);
+  const u=m[1].toUpperCase();
+  if(u==='BDE') return contenidoBaseOCR(fila, unidadBase);
+  const base=String(unidadBase||'').trim().toLowerCase();
+  const origen=/^KG/.test(u)?'kg':/^GR/.test(u)?'g':/^LT|^L$/.test(u)?'l':'un';
+  const unidades={kg:['masa',1000],g:['masa',1],l:['volumen',1000],ml:['volumen',1],un:['conteo',1],unidad:['conteo',1],u:['conteo',1]};
+  const a=unidades[origen], b=unidades[base];
+  return b && a[0]===b[0] ? a[1]/b[1] : null;
+}
+
 function cantidadUnidadOCR(fila) {
   const m=String(fila).trim().match(/^(?:(?:[A-Z]*\d[A-Z0-9]{3,})\s+)?(\d+(?:[.,]\d{1,3})?)\s+(KGS?|BDE|GRS?|LTS?|UN)\s+(\p{L}.*)$/iu);
   if(!m || /^(?:total|subtotal|iva|saldo|descuento|importe|bonificaci[oó]n)\b/i.test(m[3])) return null;
@@ -1441,7 +1453,7 @@ if (materiaDetectada) {
 
   etiqueta.appendChild(select);caja.appendChild(etiqueta);
   const fila=document.createElement('div');fila.style='display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px';
-  const campos=[['Bultos','bultos','1'],['Unidades base por bulto','contenido',''],['Precio neto por bulto ($)','precio',''],['Descuento (%)','descuento','0'],['IVA (%)','iva','21'],['Subtotal neto impreso ($, obligatorio)','subtotal','']];
+  const campos=[['Cantidad facturada','bultos','1'],['Unidades base por unidad facturada','contenido',''],['Precio neto por unidad facturada ($)','precio',''],['Descuento (%)','descuento','0'],['IVA (%)','iva','21'],['Subtotal neto impreso ($, obligatorio)','subtotal','']];
   const entradas={};
   
 
@@ -1463,7 +1475,7 @@ const datosOCR = (() => {
   const cantidad = cantidadBultosOCR(texto);
   if (cantidad !== null) campos[0][2] = String(cantidad);
 
-  const contenido = contenidoBaseOCR(texto, materiaDetectada?.unidad_base);
+  const contenido = factorCantidadOCR(texto, materiaDetectada?.unidad_base);
   if (contenido !== null) campos[1][2] = String(contenido);
 
   // Proponer automáticamente solo importes de la misma fila conciliada.
@@ -1481,7 +1493,7 @@ for(const [nombre,clave,valor] of campos){const l=document.createElement('label'
     // No conservar una conversión calculada para otra unidad base.
     entradas.contenido.value = '';
     const materia = materiasFactura.find(m => String(m.id) === select.value);
-    const contenido = contenidoBaseOCR(descripcion.value, materia?.unidad_base);
+    const contenido = factorCantidadOCR(descripcion.value, materia?.unidad_base);
     if (contenido !== null) entradas.contenido.value = String(contenido);
   });
   caja.appendChild(fila);
@@ -1541,6 +1553,11 @@ for(const [nombre,clave,valor] of campos){const l=document.createElement('label'
   return;
 }const b=Number(entradas.bultos.value),q=Number(entradas.contenido.value),p=Number(entradas.precio.value),d=Number(entradas.descuento.value),v=Number(entradas.iva.value);
    if(!m||![b,q,p,d,v].every(Number.isFinite)||b<=0||q<=0||p<=0||d<0||d>=100||![0,2.5,5,10.5,21,27].includes(v)){resultado.textContent='Revisá materia prima, cantidad, precio, descuento e IVA.';return;}
+   const factor=factorCantidadOCR(descripcion.value,m.unidad_base);
+   if(cantidadUnidadOCR(descripcion.value)!==null && (factor===null || Math.abs(q-factor)>1e-9)){
+     resultado.textContent='Unidad facturada incompatible o conversión ambigua. Revisá la cantidad y presentación antes de trasladar el costo.';return;
+   }
+   if(p<=0.01){resultado.textContent='Precio simbólico: no se propone actualización de costo.';return;}
    const neto=b*p*(1-d/100);
    if(entradas.subtotal.value.trim()===''){
      resultado.textContent='Ingresá el subtotal neto impreso para conciliar el renglón antes de trasladar el costo.';
