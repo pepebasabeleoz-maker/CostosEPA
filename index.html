@@ -1149,6 +1149,11 @@ const altaNitidez = pintar(nitidez);
 ];
   } finally {URL.revokeObjectURL(url);}
 }
+// Coordenadas efímeras por variante; no se guardan ni se transfieren a costos.
+function capturarGeometriaOCR(data) {
+  const words=Array.isArray(data?.words)?data.words:[];
+  return words.filter(w=>typeof w?.text==='string' && w.text.trim() && w.bbox && ['x0','x1','y0','y1'].every(k=>Number.isFinite(w.bbox[k])) && w.bbox.x1>w.bbox.x0 && w.bbox.y1>w.bbox.y0).map(w=>({text:w.text,bbox:{x0:w.bbox.x0,x1:w.bbox.x1,y0:w.bbox.y0,y1:w.bbox.y1}}));
+}
 async function leerFacturaOCR() {
   const archivo=archivoFacturaSeleccionado();
   const estado=document.getElementById('facOcrEstado');
@@ -1173,7 +1178,7 @@ async function leerFacturaOCR() {
     await worker.setParameters({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1' });for(let i=0;i<imagenesOCR.length;i++) {
       estado.textContent='Leyendo '+(i+1)+' de '+imagenesOCR.length+': '+imagenesOCR[i].nombre+'...';
       const resultado=await worker.recognize(imagenesOCR[i].url);
-      variantesOCR.push({nombre:imagenesOCR[i].nombre,texto:resultado.data?.text||'',confianza:Number(resultado.data?.confidence||0)});
+      variantesOCR.push({nombre:imagenesOCR[i].nombre,texto:resultado.data?.text||'',confianza:Number(resultado.data?.confidence||0),geometria:capturarGeometriaOCR(resultado.data)});
     }
     const selector=document.getElementById('facOcrVariante');selector.replaceChildren();
     variantesOCR.forEach((v,i)=>{const o=document.createElement('option');o.value=i;o.textContent=v.nombre+' (confianza OCR '+v.confianza.toFixed(0)+'%)';selector.appendChild(o);});
