@@ -26,3 +26,19 @@ function projectColumns(row, columns) {
   return Object.fromEntries(Object.entries(result).map(([k,v])=>[k,v.join(' ')]));
 }
 if(typeof module!=='undefined')module.exports={physicalRows,projectColumns};
+
+ // Header-based column proposals. Never infer a missing header or a money value.
+ function proposeColumns(header, aliases, left, right) {
+   if (!Number.isFinite(left)||!Number.isFinite(right)||left>=right) return null;
+   const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+   const hits=[];
+   for(const [key,names] of Object.entries(aliases)){
+     const matches=header.filter(w=>names.some(n=>normalize(n)===normalize(w.text)));
+     if(matches.length!==1)return null;
+     hits.push({key,...matches[0].bbox});
+   }
+   hits.sort((a,b)=>a.x0-b.x0);
+   if(hits.some((h,i)=>!Number.isFinite(h.x0)||!Number.isFinite(h.x1)||h.x0<left||h.x1>right||h.x0>=h.x1||(i&&hits[i-1].x1>=h.x0)))return null;
+   return hits.map((h,i)=>({key:h.key,left:i?(hits[i-1].x1+h.x0)/2:left,right:i+1<hits.length?(h.x1+hits[i+1].x0)/2:right}));
+ }
+ if(typeof module!=='undefined')module.exports.proposeColumns=proposeColumns;
