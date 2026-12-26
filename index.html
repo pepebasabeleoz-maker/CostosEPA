@@ -1203,7 +1203,7 @@ function candidatosV5(texto){
  const lineas=texto.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
  const patron=/\b(harina|azucar|manteca|margarina|queso|aceite|chocolate|frambuesa|crema|leche|cacao|almendra|pistacho|frutilla|banana|tomate|huevo|levadura|sal|dulce)\b/i;
  // No truncar facturas extensas ni descartar filas largas con importes conciliables.
- return lineas.filter(x=>!/^EL SABOR DEL\b/i.test(x) && ((patron.test(normalizarV5(x)) && (x.length<220 || (cantidadBultosOCR(x)!==null && patronColaImportesOCR().test(x)))) || cantidadGenericaOCR(x)!==null));
+ return lineas.filter(x=>!/^elsabordel(?:chocolate)?$/i.test(normalizarV5(x).replace(/\s+/g,'')) && !/^EL\s*SABOR\s*DEL\b/i.test(x) && ((patron.test(normalizarV5(x)) && (x.length<220 || (cantidadBultosOCR(x)!==null && patronColaImportesOCR().test(x)))) || cantidadGenericaOCR(x)!==null));
 }
 /* V9: recuperación de productos y coincidencias seguras.
    No modifica datos en Supabase. */
