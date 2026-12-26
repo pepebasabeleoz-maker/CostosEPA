@@ -1,0 +1,13 @@
+const assert = require('node:assert/strict');
+const {physicalRows,projectColumns}=require('./ocr-geometry.js');
+const w=(text,x0,x1,y=0)=>({text,bbox:{x0,x1,y0:y,y1:y+10}});
+const cols=[{key:'description',left:0,right:100},{key:'price',left:100,right:160},{key:'amount',left:160,right:220}];
+assert.deepEqual(projectColumns([w('Harina',5,40),w('0000',45,70),w('100,00',110,150),w('500,00',170,210)],cols),{description:'Harina 0000',price:'100,00',amount:'500,00'});
+assert.equal(projectColumns([w('100,00',95,120)],cols),null);
+assert.equal(projectColumns([w('x',5,10)],[...cols,{key:'overlap',left:90,right:110}]),null);
+assert.equal(projectColumns([w('x',5,10)],[...cols,{key:'price',left:230,right:250}]),null);
+assert.deepEqual(projectColumns([w('Producto',5,40),w('500,00',170,210)],cols),{description:'Producto',price:'',amount:'500,00'});
+const rows=physicalRows([w('Producto',5,40,20),w('0,01',110,150,20),w('Producto',5,40,0),w('100,00',110,150,0)]);
+assert.equal(rows.ambiguous,false);
+assert.deepEqual(rows.rows.map(row=>projectColumns(row,cols).price),['100,00','0,01']);
+console.log('6 geometry regression cases passed');
