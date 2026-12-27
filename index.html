@@ -8,6 +8,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
+<script src="experiments/ocr-geometry.js" defer></script>
 <style>
 :root {
   --azul:#19334b;
@@ -160,6 +161,8 @@ th,td {
 <h3>Interpretar productos reconocidos (V6)</h3>
 <p>Después del OCR, presioná <strong>Detectar renglones</strong>. Corregí cada producto, su cantidad, presentación, precio, descuento e IVA según la factura. Los importes no se extraen automáticamente porque el OCR puede mezclar columnas.</p>
 <button type="button" onclick="detectarRenglonesV5()">Detectar renglones</button>
+<button type="button" onclick="previsualizarTablaOCR()">Ver columnas OCR (experimental)</button>
+<pre id="facOCRGeometria" style="white-space:pre-wrap;overflow-wrap:anywhere" aria-live="polite"></pre>
 <p id="facV5Estado" role="status"></p>
 <div id="facV5Renglones"></div>
 <p><small>El cálculo supone precio neto por bulto, descuento sobre el neto y luego IVA. Verificá qué representa cada importe en la factura. No incluye percepciones. Ningún valor se envía a Supabase hasta que lo agregues a revisión y apruebes explícitamente.</small></p>
@@ -1055,6 +1058,7 @@ let ocrFacturaEnCurso = false;
 let variantesOCR = [];
 let imagenesOCR = [];
 function cambiarVarianteOCR() {
+  document.getElementById("facOCRGeometria").textContent="";
   const i = Number(document.getElementById('facOcrVariante').value);
   if (variantesOCR[i]) document.getElementById('facOcrTexto').value = variantesOCR[i].texto;
 }
@@ -1164,7 +1168,7 @@ async function leerFacturaOCR() {
     estado.textContent='Elegí primero una fotografía JPG, PNG o WEBP. Los PDF no admiten OCR en esta versión.';return;
   }
   if(!window.Tesseract){estado.textContent='No se cargó Tesseract.js. Revisá internet y actualizá la página.';return;}
-  ocrFacturaEnCurso=true;boton.disabled=true;variantesOCR=[];imagenesOCR=[];
+  ocrFacturaEnCurso=true;boton.disabled=true;variantesOCR=[];imagenesOCR=[];document.getElementById("facOCRGeometria").textContent="";
   for(const id of ['facArchivo','facCamara'])document.getElementById(id).disabled=true;
   let worker=null;
   try {
@@ -1397,6 +1401,23 @@ function interpretarImportesOCR(fila,bultos) {
   return {iva,precio,descuento,subtotal};
 }
 
+// Preview only: no changes to invoice fields, costs or database.
+function previsualizarTablaOCR(){
+ const out=document.getElementById('facOCRGeometria');
+ out.textContent='';
+ const v=variantesOCR[Number(document.getElementById('facOcrVariante').value)];
+ if(!v?.geometria?.length || typeof projectTable!=='function' || document.getElementById('facOcrTexto').value!==v.texto){
+   out.textContent='Seleccioná una lectura original con coordenadas, sin editar el texto.';return;
+ }
+ const words=v.geometria, grouped=physicalRows(words);
+ const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+ const ends=grouped.rows.filter(row=>['SUBTOTAL','TOTAL','TOTALNETO'].includes(norm(row[0]?.text||'')));
+ if(grouped.ambiguous||ends.length!==1){out.textContent='Límite de tabla ambiguo: no se proponen importes.';return;}
+ const aliases={cantidad:['CANT','CANTIDAD'],descripcion:['DESCRIPCION','PRODUCTO','ARTICULO'],precio:['PRECIO','PUNIT'],importe:['IMPORTE','SUBTOTAL']};
+ const table=projectTable(words,aliases,{left:Math.min(...words.map(w=>w.bbox.x0)),right:Math.max(...words.map(w=>w.bbox.x1)),bottom:Math.min(...ends[0].map(w=>w.bbox.y0))});
+ if(!table?.rows.length){out.textContent='No se identificó una tabla inequívoca.';return;}
+ out.textContent='Vista experimental: comparar con la foto. No modifica campos ni guarda datos.\n'+table.rows.map((row,i)=>String(i+1)+': '+(row.fields?Object.entries(row.fields).map(([k,v])=>k+'='+ (v||'[vacío]')).join(' | '):'[fila ambigua]')).join('\n');
+}
 function detectarRenglonesV5(){
  const texto=document.getElementById('facOcrTexto').value;
 const lineas=candidatosV9(), destino=document.getElementById('facV5Renglones');destino.replaceChildren();
@@ -1609,7 +1630,7 @@ function seleccionarArchivoFactura(input){
   if(!input.files[0] || ocrFacturaEnCurso)return;
   const otro=document.getElementById(input.id==='facCamara'?'facArchivo':'facCamara');
   otro.value='';
-  variantesOCR=[];imagenesOCR=[];
+  variantesOCR=[];imagenesOCR=[];document.getElementById("facOCRGeometria").textContent="";
   document.getElementById('facOcrTexto').value='';
   for(const id of ['facOcrVariante','facOcrVista']){
     const sel=document.getElementById(id);sel.replaceChildren();sel.disabled=true;
