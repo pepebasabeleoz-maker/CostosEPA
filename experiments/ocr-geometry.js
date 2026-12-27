@@ -42,3 +42,24 @@ if(typeof module!=='undefined')module.exports={physicalRows,projectColumns};
    return hits.map((h,i)=>({key:h.key,left:i?(hits[i-1].x1+h.x0)/2:left,right:i+1<hits.length?(h.x1+hits[i+1].x0)/2:right}));
  }
  if(typeof module!=='undefined')module.exports.proposeColumns=proposeColumns;
+
+ // Review-only projection: require one unambiguous header and an explicit table end.
+ // No monetary conversion, no merging of variants, no writes.
+ function projectTable(words, aliases, bounds) {
+   if (!bounds || !Number.isFinite(bounds.bottom)) return null;
+   const grouped=physicalRows(words);
+   if(grouped.ambiguous)return null;
+   const headers=grouped.rows.map((row,index)=>({index,columns:proposeColumns(row,aliases,bounds.left,bounds.right)})).filter(h=>h.columns);
+   if(headers.length!==1)return null;
+   const h=headers[0], header=grouped.rows[h.index];
+   if(Math.max(...header.map(w=>w.bbox.y1))>=bounds.bottom)return null;
+   const rows=[];
+   for(const row of grouped.rows.slice(h.index+1)){
+     if(row.every(w=>w.bbox.y0>=bounds.bottom))break;
+     if(row.some(w=>w.bbox.y1>bounds.bottom))return null;
+     const fields=projectColumns(row,h.columns);
+     rows.push({fields,requiresReview:true});
+   }
+   return {columns:h.columns,rows,requiresReview:true};
+ }
+ if(typeof module!=='undefined')module.exports.projectTable=projectTable;
