@@ -50,6 +50,17 @@ if(typeof module!=='undefined')module.exports={physicalRows,projectColumns};
    const grouped=physicalRows(words);
    if(grouped.ambiguous)return null;
    const headers=grouped.rows.map((row,index)=>({index,columns:proposeColumns(row,aliases,bounds.left,bounds.right)})).filter(h=>h.columns);
+   if(headers.length===0){
+     // Adjacent split headers only; require a compact vertical band and unique projection.
+     for(let i=0;i+1<grouped.rows.length;i++){
+       const first=grouped.rows[i], second=grouped.rows[i+1];
+       const height=Math.max(...first.map(w=>w.bbox.y1-w.bbox.y0));
+       const gap=Math.min(...second.map(w=>w.bbox.y0))-Math.max(...first.map(w=>w.bbox.y1));
+       if(gap>height || gap < -height)continue;
+       const columns=proposeColumns([...first,...second],aliases,bounds.left,bounds.right);
+       if(columns)headers.push({index:i+1,columns});
+     }
+   }
    if(headers.length!==1)return null;
    const h=headers[0], header=grouped.rows[h.index];
    if(Math.max(...header.map(w=>w.bbox.y1))>=bounds.bottom)return null;
