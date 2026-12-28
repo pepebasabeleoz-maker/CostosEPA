@@ -32,7 +32,21 @@ if(typeof module!=='undefined')module.exports={physicalRows,projectColumns};
    if (!Number.isFinite(left)||!Number.isFinite(right)||left>=right) return null;
    const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]/g,'');
    const hits=[];
+   // Opt-in only for a verified layout: two identical price labels bracketing
+   // a unique discount header. Never guess price order in generic layouts.
+   const pair=aliases.priceList && aliases.priceNet && aliases.discount;
+   if(pair){
+     const match=names=>header.filter(w=>names.some(n=>normalize(n)===normalize(w.text)));
+     const list=match(aliases.priceList), net=match(aliases.priceNet), discount=match(aliases.discount);
+     if(list.length===2 && net.length===2 && list.every(w=>net.includes(w)) && discount.length===1){
+       const [a,b]=list.slice().sort((x,y)=>x.bbox.x0-y.bbox.x0);
+       const d=discount[0];
+       if(!(a.bbox.x1<d.bbox.x0 && d.bbox.x1<b.bbox.x0))return null;
+       hits.push({key:'priceList',...a.bbox},{key:'priceNet',...b.bbox});
+     }
+   }
    for(const [key,names] of Object.entries(aliases)){
+     if(hits.some(h=>h.key===key))continue;
      const matches=header.filter(w=>names.some(n=>normalize(n)===normalize(w.text)));
      if(matches.length!==1)return null;
      hits.push({key,...matches[0].bbox});
