@@ -115,3 +115,20 @@ if(typeof module!=='undefined')module.exports={physicalRows,projectColumns};
    return Math.min(...g.rows[i].map(w=>w.bbox.y0));
  }
  if(typeof module!=='undefined')module.exports.proposeFooter=proposeFooter;
+
+// Review-only arithmetic. Explicit disjoint tax bases, never cumulative subtotals.
+// Inputs are integer cents and tax rates in basis points, not raw OCR strings.
+function reconcileTaxSummary(groups, totalCents) {
+  const valid=n=>Number.isSafeInteger(n)&&n>=0;
+  if(!Array.isArray(groups)||!groups.length||!valid(totalCents))return null;
+  const rates=new Set(); let sum=0n;
+  for(const g of groups){
+    if(!g||!valid(g.baseCents)||!valid(g.taxCents)||!valid(g.rateBps)||g.rateBps>10000||rates.has(g.rateBps))return null;
+    rates.add(g.rateBps);
+    const expected=(BigInt(g.baseCents)*BigInt(g.rateBps)+5000n)/10000n;
+    if(expected!==BigInt(g.taxCents))return {reconciled:false,requiresReview:true,reason:'tax_mismatch'};
+    sum+=BigInt(g.baseCents)+BigInt(g.taxCents);
+  }
+  return {reconciled:sum===BigInt(totalCents),requiresReview:true,reason:sum===BigInt(totalCents)?null:'total_mismatch'};
+}
+if(typeof module!=='undefined')module.exports.reconcileTaxSummary=reconcileTaxSummary;
