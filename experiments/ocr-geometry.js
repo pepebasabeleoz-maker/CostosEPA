@@ -88,3 +88,30 @@ if(typeof module!=='undefined')module.exports={physicalRows,projectColumns};
    return {columns:h.columns,rows,requiresReview:true};
  }
  if(typeof module!=='undefined')module.exports.projectTable=projectTable;
+
+ // Conservative footer: one grand total, preceded by a contiguous suffix of
+ // explicitly labelled monetary summary rows. Never use a product subtotal.
+ function proposeFooter(words) {
+   const g=physicalRows(words);
+   if(g.ambiguous)return null;
+   const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
+   const money=/^\$?\s*(?:\d+|\d{1,3}(?:\.\d{3})+),\d{2}$|^\$?\s*(?:\d+|\d{1,3}(?:,\d{3})+)\.\d{2}$/;
+   const classify=row=>{
+     const t=row.map(w=>norm(w.text.trim()));
+     if(!money.test(t[t.length-1]||''))return '';
+     const label=t.slice(0,-1).join(' ').replace(/\s*\$$/,'').trim();
+     if(/^(TOTAL|TOTAL GENERAL|TOTAL FACTURA|TOTAL A PAGAR)$/.test(label))return 'total';
+     if(/^(SUBTOTAL|TOTAL NETO|NETO GRAVADO|IVA)(?:\s+(?:\d{1,2}(?:[.,]\d{1,2})?\s*%))?$/.test(label))return 'summary';
+     return '';
+   };
+   const types=g.rows.map(classify);
+   const totals=types.map((t,i)=>t==='total'?i:-1).filter(i=>i>=0);
+   if(totals.length!==1)return null;
+   let i=totals[0];
+   while(i>0&&types[i-1]==='summary')i--;
+   if(types.slice(0,i).includes('summary'))return null;
+   // Reject later monetary rows: a second table or incomplete summary is unsafe.
+   if(g.rows.slice(totals[0]+1).some(row=>row.some(w=>money.test(w.text.trim()))))return null;
+   return Math.min(...g.rows[i].map(w=>w.bbox.y0));
+ }
+ if(typeof module!=='undefined')module.exports.proposeFooter=proposeFooter;
