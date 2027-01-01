@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {inventario} from './inventario.mjs';
+const materias=[{id:'000',inicial:2,minimo:1},{id:'0000',inicial:0,minimo:2}];
+const compra={clave:'f1',estado:'verificado',lineas:[{id:'000',cantidadBase:5},{id:'0000',cantidadBase:3}]};
+const base={materias,historial:[compra]};
+test('separa ingredientes y suma compras',()=>assert.deepEqual(inventario(base).map(s=>s.existencia),[7,3]));
+test('ignora borradores',()=>assert.deepEqual(inventario({materias,historial:[{...compra,estado:'pendiente'}]}).map(s=>s.existencia),[2,0]));
+test('rechaza duplicados',()=>assert.throws(()=>inventario({...base,historial:[compra,compra]})));
+test('consumo y ajuste generan alertas',()=>{const s=inventario({...base,movimientos:[{clave:'c',estado:'verificado',tipo:'consumo',id:'000',cantidadBase:8},{clave:'a',estado:'verificado',tipo:'ajuste',id:'0000',cantidadBase:-1}]});assert.equal(s[0].negativo,true);assert.equal(s[1].reponer,true);});
+test('rechaza movimiento repetido',()=>{const m={clave:'c',estado:'verificado',tipo:'consumo',id:'000',cantidadBase:1};assert.throws(()=>inventario({...base,movimientos:[m,m]}));});
